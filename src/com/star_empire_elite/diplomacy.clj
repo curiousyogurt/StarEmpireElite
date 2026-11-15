@@ -7,7 +7,7 @@
 ;;;;; truth for whether a treaty exists.
 ;;;;;
 ;;;;; A pair holds at most one treaty at a time, of exactly one kind (see const/treaty-kinds —
-;;;;; :peace, :defence, or :offence today). Proposing a different kind to an existing active
+;;;;; :peace, :defence, :offence, or :full). Proposing a different kind to an existing active
 ;;;;; partner is a *replacement*: accepting it supersedes the old treaty in the same move,
 ;;;;; rather than claiming a fresh slot (see replacement?, proposable-kinds).
 ;;;;;
@@ -155,8 +155,8 @@
   "The partners in player-id's active treaties of any kind in kinds — e.g. (const/kinds-where
   :defends?) for every kind whose allies defend. Takes a set rather than one named kind, so
   callers (resolution/treaty-allies) that want allies by capability rather than a single
-  named kind pick up a future kind with more than one capability (e.g. a :full treaty)
-  automatically, with no call-site change.
+  named kind pick up a kind with more than one capability (e.g. :full) automatically, with
+  no call-site change.
 
   [alliances seq-of-alliance-map, player-id uuid, kinds set-of-keyword] -> set-of-uuid"
   [alliances player-id kinds]

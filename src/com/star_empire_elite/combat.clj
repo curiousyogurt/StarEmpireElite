@@ -334,8 +334,9 @@
   participation AND loss exposure in both phases.
 
   opts optionally carries :defender-allies and/or :attacker-allies — the defender's live
-  defence-treaty allies and the attacker's live offence-treaty allies (player-maps) whose
-  forces join the fight (see ally-contribution). Each side's allies are pooled into that
+  defending allies (Defence or Full treaty) and the attacker's live attacking allies (Offence
+  or Full treaty) (player-maps) whose forces join the fight (see ally-contribution). Each
+  side's allies are pooled into that
   side's effective force for the whole engagement, so :attacker-counts/:attacker-losses and
   :defender-counts/:defender-losses below are POOLED totals — what the OTHER side actually
   fought. :attacker-own-counts/:attacker-own-losses and :defender-own-counts/:defender-own-

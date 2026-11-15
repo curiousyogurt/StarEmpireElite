@@ -67,8 +67,8 @@
 ;;;; Single source of truth for the treaty kinds a player can propose. diplomacy.clj's
 ;;;; proposable-kinds, the diplomacy page's Propose-a-Treaty radios, ui/treaty-indicator,
 ;;;; alerts, and news all derive their options and display text from this table, so adding a
-;;;; new kind (e.g. a future :full treaty, offence+defence combined) means adding one row
-;;;; here, not editing every call site separately.
+;;;; new kind means adding one row here, not editing every call site separately — :full
+;;;; (offence+defence combined) is the proof: it's just a row with both flags true.
 ;;;;
 ;;;; :label is the full word, used in prose (the guide, alerts, news) and tooltips, where
 ;;;; space isn't tight. :button is the short form shown ON the deferred radio buttons
@@ -79,14 +79,15 @@
 ;;;;
 ;;;; :defends?/:attacks? mark which side of a fight a kind's allies join (see kinds-where) —
 ;;;; resolution.clj asks "which kinds defend" / "which kinds attack" rather than naming
-;;;; :defence or :offence directly, so a future kind with both flags true (a "full" treaty)
-;;;; needs no call-site changes, just a new row.
+;;;; :defence or :offence directly, so :full needing both flags true was a new row, not a
+;;;; call-site change.
 ;;;;
 
 (def treaty-kinds
   [{:kind :peace   :label "Peace"   :button "Peace" :marker "P" :defends? false :attacks? false}
    {:kind :defence :label "Defence" :button "Def"   :marker "D" :defends? true  :attacks? false}
-   {:kind :offence :label "Offence" :button "Off"   :marker "O" :defends? false :attacks? true}])
+   {:kind :offence :label "Offence" :button "Off"   :marker "O" :defends? false :attacks? true}
+   {:kind :full    :label "Full"    :button "Full"  :marker "F" :defends? true  :attacks? true}])
 
 (defn kinds-where
   "The set of treaty kinds whose treaty-kinds row has flag set to true — e.g.

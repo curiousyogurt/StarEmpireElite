@@ -347,7 +347,7 @@
    :alliance [:map {:closed true}
               [:xt/id                 :alliance/id]
               [:alliance/game         :game/id]
-              [:alliance/kind         :keyword]  ; :peace :defence :offence (later :full)
+              [:alliance/kind         :keyword]  ; :peace :defence :offence :full
               [:alliance/proposer     :player/id]
               [:alliance/recipient    :player/id]
               [:alliance/status       :keyword]  ; :proposed :active :declined :withdrawn :ended :broken :superseded

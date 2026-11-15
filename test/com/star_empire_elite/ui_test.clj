@@ -294,9 +294,11 @@
       (is (not (str/includes? result "new ·"))))))
 
 (deftest test-alert-chip-open-state-ignores-unread
-  (testing "Open overrides unread — renders green/open even with unseen messages"
+  (testing "Open overrides unread — renders the same dim green as :read even with unseen
+            messages, never yellow"
     (let [result (str (ui/alert-chip unread-player true))]
-      (is (str/includes? result "#4ade80")))))
+      (is (str/includes? result "#7fa98c"))
+      (is (not (str/includes? result "#facc15"))))))
 
 ;;;;
 ;;;; alert-panel Tests

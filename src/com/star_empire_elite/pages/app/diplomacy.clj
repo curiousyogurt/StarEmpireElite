@@ -162,13 +162,16 @@
 (def ^:private kind-col-cls "py-1 px-2")
 
 ;;; The four columns every relation-table shares — Empire/Planets/Score/Operations — at
-;;; approximately 40/15/15/30% of the table's width. Operations' 30% is split evenly across
-;;; op-cols sub-columns (so 15% each for every table today, since op-cols is 1 or 2 and 30
-;;; divides evenly by both); see relation-table's <colgroup>.
-(def ^:private empire-col-pct  40)
+;;; approximately 30/15/15/40% of the table's width. Operations' 40% is split evenly across
+;;; op-cols sub-columns: 10% each for Active Treaties/Propose (op-cols = every treaty kind),
+;;; 20% each for Incoming (Accept/Decline), 40% for Outgoing's lone Withdraw button. 40 was
+;;; chosen (not 30) so the most sub-divided case — one button per treaty kind — still gives
+;;; each button the same ~10% a table with only 3 kinds had, rather than shrinking every time
+;;; a kind is added; see relation-table's <colgroup>.
+(def ^:private empire-col-pct  30)
 (def ^:private planets-col-pct 15)
 (def ^:private score-col-pct   15)
-(def ^:private ops-col-pct     30)
+(def ^:private ops-col-pct     40)
 
 (defn- relation-table
   "Render the shared Empire/Planets/Score/<last-column> table used by every relationship

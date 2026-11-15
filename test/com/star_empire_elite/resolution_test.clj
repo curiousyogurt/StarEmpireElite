@@ -499,6 +499,143 @@
         (is (= 400 (:player/soldiers ally2)) "the ally's forces never joined")
         (is (nil? (:player/incoming-ally-battles ally2)))))))
 
+;;;;
+;;;; resolve-combat — full treaty allies join whichever side applies (DB-backed)
+;;;;
+;;;; A Full treaty is Defence and Offence combined — the SAME ally joins the defending side
+;;;; when its partner is attacked, and the attacking side when its partner attacks, under the
+;;;; same contribution rate and sit-out rule as a single-purpose treaty of that side. These
+;;;; mirror the Defence/Offence tests above, substituting :alliance/kind :full.
+;;;;
+
+(deftest test-resolve-combat-pools-full-ally-on-the-defending-side
+  (testing "an active full ally's forces join the fight when its partner is attacked, exactly
+            like a defence ally would"
+    (with-open [node (test-xtdb-node [])]
+      (let [ctx0    (get-ctx node)
+            game-id (random-uuid)
+            att-id  (random-uuid)
+            def-id  (random-uuid)
+            ally-id (random-uuid)
+            game    (submit! ctx0 (merge helpers/game-defaults
+                                        {:xt/id game-id :game/combat-variance 0.0}))
+            attacker (submit! ctx0 (merge helpers/player-defaults massive-attacker-overrides
+                                         {:xt/id att-id :player/game game-id
+                                          :player/empire-name "Attacker"
+                                          :player/pending-attack def-id
+                                          :player/pending-attack-mode :invade}))
+            _        (submit! ctx0 (merge helpers/player-defaults
+                                         {:xt/id def-id :player/game game-id
+                                          :player/empire-name "Defender"
+                                          :player/soldiers 1000 :player/transports 100
+                                          :player/generals 100 :player/fighters 0
+                                          :player/carriers 0 :player/admirals 0
+                                          :player/cmd-ships 0 :player/stations 0}))
+            _        (submit! ctx0 (merge helpers/player-defaults
+                                         {:xt/id ally-id :player/game game-id
+                                          :player/empire-name "Ally"
+                                          :player/soldiers 400 :player/transports 40
+                                          :player/generals 40 :player/fighters 0
+                                          :player/carriers 0 :player/admirals 0}))
+            _        (submit! ctx0 (alliance-fixture
+                                     {:alliance/game game-id :alliance/kind :full
+                                      :alliance/proposer def-id :alliance/recipient ally-id
+                                      :alliance/status :active :alliance/formed-at (java.util.Date.)}))
+            ctx1     (assoc ctx0 :biff/db (xt/db node))
+            [result _ _] (#'resolution/resolve-combat ctx1 att-id attacker game)
+            ally2    (xt/entity (xt/db node) ally-id)
+            ally-result (first (:defender-allies result))
+            ally-loss   (get-in ally-result [:losses :soldiers] 0)]
+        (is (= 1 (count (:defender-allies result))))
+        (is (pos? ally-loss) "the ally actually took ground losses")
+        (is (<= ally-loss 100) "never more than the 25% contribution (100 of 400 soldiers)")
+        (is (= (- 400 ally-loss) (:player/soldiers ally2)))
+        (is (= :full (:kind (edn/read-string (first (:player/incoming-ally-battles ally2))))))))))
+
+(deftest test-resolve-combat-pools-full-ally-on-the-attacking-side
+  (testing "an active full ally's forces join the fight when its partner attacks, exactly
+            like an offence ally would"
+    (with-open [node (test-xtdb-node [])]
+      (let [ctx0    (get-ctx node)
+            game-id (random-uuid)
+            att-id  (random-uuid)
+            def-id  (random-uuid)
+            ally-id (random-uuid)
+            game    (submit! ctx0 (merge helpers/game-defaults
+                                        {:xt/id game-id :game/combat-variance 0.0}))
+            attacker (submit! ctx0 (merge helpers/player-defaults
+                                         {:xt/id att-id :player/game game-id
+                                          :player/empire-name "Attacker"
+                                          :player/soldiers 1000 :player/transports 100
+                                          :player/generals 100 :player/fighters 0
+                                          :player/carriers 0 :player/admirals 0
+                                          :player/cmd-ships 0
+                                          :player/pending-attack def-id
+                                          :player/pending-attack-mode :invade}))
+            _        (submit! ctx0 (merge helpers/player-defaults massive-defender-overrides
+                                         {:xt/id def-id :player/game game-id
+                                          :player/empire-name "Defender"}))
+            _        (submit! ctx0 (merge helpers/player-defaults
+                                         {:xt/id ally-id :player/game game-id
+                                          :player/empire-name "Ally"
+                                          :player/soldiers 400 :player/transports 40
+                                          :player/generals 40 :player/fighters 0
+                                          :player/carriers 0 :player/admirals 0}))
+            _        (submit! ctx0 (alliance-fixture
+                                     {:alliance/game game-id :alliance/kind :full
+                                      :alliance/proposer att-id :alliance/recipient ally-id
+                                      :alliance/status :active :alliance/formed-at (java.util.Date.)}))
+            ctx1     (assoc ctx0 :biff/db (xt/db node))
+            [result _ _] (#'resolution/resolve-combat ctx1 att-id attacker game)
+            ally2    (xt/entity (xt/db node) ally-id)
+            ally-result (first (:attacker-allies result))
+            ally-loss   (get-in ally-result [:losses :soldiers] 0)]
+        (is (= 1 (count (:attacker-allies result))))
+        (is (pos? ally-loss) "the ally actually took ground losses")
+        (is (<= ally-loss 100) "never more than the 25% contribution (100 of 400 soldiers)")
+        (is (= (- 400 ally-loss) (:player/soldiers ally2)))
+        (is (= :full (:kind (edn/read-string (first (:player/incoming-ally-battles ally2))))))))))
+
+(deftest test-resolve-combat-full-ally-with-a-treaty-against-the-attacker-sits-out
+  (testing "a full ally who separately holds an active treaty with the attacker stays out of
+            the fight entirely, same as a defence-only ally would"
+    (with-open [node (test-xtdb-node [])]
+      (let [ctx0    (get-ctx node)
+            game-id (random-uuid)
+            att-id  (random-uuid)
+            def-id  (random-uuid)
+            ally-id (random-uuid)
+            game    (submit! ctx0 (merge helpers/game-defaults {:xt/id game-id}))
+            attacker (submit! ctx0 (merge helpers/player-defaults massive-attacker-overrides
+                                         {:xt/id att-id :player/game game-id
+                                          :player/empire-name "Attacker"
+                                          :player/pending-attack def-id
+                                          :player/pending-attack-mode :invade}))
+            _        (submit! ctx0 (merge helpers/player-defaults
+                                         {:xt/id def-id :player/game game-id
+                                          :player/empire-name "Defender"
+                                          :player/soldiers 1000}))
+            _        (submit! ctx0 (merge helpers/player-defaults
+                                         {:xt/id ally-id :player/game game-id
+                                          :player/empire-name "Ally"
+                                          :player/soldiers 400}))
+            ;; Ally is in a full treaty with the defender...
+            _        (submit! ctx0 (alliance-fixture
+                                     {:alliance/game game-id :alliance/kind :full
+                                      :alliance/proposer def-id :alliance/recipient ally-id
+                                      :alliance/status :active :alliance/formed-at (java.util.Date.)}))
+            ;; ...but also holds an active PEACE treaty with the attacker.
+            _        (submit! ctx0 (alliance-fixture
+                                     {:alliance/game game-id :alliance/kind :peace
+                                      :alliance/proposer ally-id :alliance/recipient att-id
+                                      :alliance/status :active :alliance/formed-at (java.util.Date.)}))
+            ctx1     (assoc ctx0 :biff/db (xt/db node))
+            [result _ _] (#'resolution/resolve-combat ctx1 att-id attacker game)
+            ally2    (xt/entity (xt/db node) ally-id)]
+        (is (empty? (:defender-allies result)))
+        (is (= 400 (:player/soldiers ally2)) "the ally's forces never joined")
+        (is (nil? (:player/incoming-ally-battles ally2)))))))
+
 (deftest test-resolve-combat-pools-offence-and-defence-allies-independently
   (testing "an offence ally on the attacker's side and a defence ally on the defender's side
             in the same battle are each debited only their own losses"
@@ -628,7 +765,7 @@
                                       :alliance/status     :active
                                       :alliance/formed-at  (java.util.Date.)}))
             ctx1     (assoc ctx0 :biff/db (xt/db node))
-            [result1 _ broken1] (#'resolution/resolve-espionage ctx1 att-id attacker game)
+            [result1 _ broken1] (#'resolution/resolve-espionage ctx1 att-id attacker game nil)
             defender (xt/entity (xt/db node) def-id)]
         (is (false? (:attacker-wins? result1)))
         (is (true? (:treaty-broken? result1)))
@@ -643,7 +780,7 @@
         (let [db2       (xt/db node)
               attacker2 (xt/entity db2 att-id)
               ctx2      (assoc ctx0 :biff/db db2)
-              [result2 _ broken2] (#'resolution/resolve-espionage ctx2 att-id attacker2 game)]
+              [result2 _ broken2] (#'resolution/resolve-espionage ctx2 att-id attacker2 game nil)]
           (is (= result1 result2) "the cached result is served unchanged")
           (is (nil? broken2) "no second break on a cache-hit refresh"))
 
@@ -680,7 +817,7 @@
                                       :alliance/status     :active
                                       :alliance/formed-at  (java.util.Date.)}))
             ctx1     (assoc ctx0 :biff/db (xt/db node))
-            [result _ broken] (#'resolution/resolve-espionage ctx1 att-id attacker game)
+            [result _ broken] (#'resolution/resolve-espionage ctx1 att-id attacker game nil)
             defender (xt/entity (xt/db node) def-id)]
         (is (true? (:attacker-wins? result)))
         (is (true? (:treaty-broken? result)))
@@ -717,12 +854,74 @@
                                       :alliance/recipient  def-id
                                       :alliance/status     :proposed}))
             ctx1     (assoc ctx0 :biff/db (xt/db node))
-            [result _ broken] (#'resolution/resolve-espionage ctx1 att-id attacker game)]
+            [result _ broken] (#'resolution/resolve-espionage ctx1 att-id attacker game nil)]
         (is (nil? (:treaty-broken? result)))
         (is (nil? broken))
         (let [alliances (biff/q (xt/db node) '{:find (pull a [*]) :where [[a :alliance/game _]]})]
           (is (= 1 (count alliances)))
           (is (= :proposed (:alliance/status (first alliances)))))))))
+
+;;;;
+;;;; resolve-combat + resolve-espionage — same ally, same turn (DB-backed)
+;;;;
+;;;; A player can have both a pending Action-phase attack and a pending Espionage-phase
+;;;; attempt queued for the same turn. If both target the same active treaty partner,
+;;;; resolve-turn's two steps must not both break (and both report) the SAME treaty — see
+;;;; break-treaty-if-active's already-broken-id note in resolution.clj.
+;;;;
+
+(deftest test-combat-then-espionage-against-same-ally-breaks-treaty-only-once
+  (testing "when a raid and an espionage attempt in the same turn both target the same active
+            treaty partner, only the Action-phase break counts — the Espionage-phase attempt
+            against the now-already-broken ally does not flag :treaty-broken? or break the
+            alliance a second time"
+    (with-open [node (test-xtdb-node [])]
+      (let [ctx0     (get-ctx node)
+            game-id  (random-uuid)
+            att-id   (random-uuid)
+            def-id   (random-uuid)
+            game     (submit! ctx0 (merge helpers/game-defaults {:xt/id game-id}))
+            attacker (submit! ctx0 (merge helpers/player-defaults
+                                          {:xt/id                       att-id
+                                           :player/game                  game-id
+                                           :player/empire-name           "Attacker"
+                                           :player/pending-attack        def-id
+                                           :player/pending-attack-mode   :raid
+                                           :player/pending-espionage     def-id
+                                           :player/pending-espionage-op  "spy"}))
+            _        (submit! ctx0 (merge helpers/player-defaults
+                                          {:xt/id              def-id
+                                           :player/game         game-id
+                                           :player/empire-name  "Defender"}))
+            _        (submit! ctx0 (alliance-fixture
+                                     {:alliance/game       game-id
+                                      :alliance/proposer   att-id
+                                      :alliance/recipient  def-id
+                                      :alliance/status     :active
+                                      :alliance/formed-at  (java.util.Date.)}))
+            ;; One (:biff/db ctx) snapshot shared by both calls, exactly as resolve-turn
+            ;; shares it between resolve-combat and resolve-espionage — this is what makes
+            ;; the espionage step's own read of the alliance stale.
+            ctx1     (assoc ctx0 :biff/db (xt/db node))
+            [battle-result p1 combat-broken] (#'resolution/resolve-combat ctx1 att-id attacker game)
+            [espionage-result _ espionage-broken]
+            (#'resolution/resolve-espionage ctx1 att-id p1 game combat-broken)]
+        (is (true? (:treaty-broken? battle-result)) "the Action-phase attack breaks the treaty")
+        (is (= :broken (:alliance/status combat-broken)))
+
+        (is (nil? espionage-broken)
+            "the Espionage-phase attempt recognizes the SAME alliance as already broken,
+            rather than re-reading it as still active off the stale snapshot")
+        (is (not (:treaty-broken? espionage-result))
+            "so the espionage result does not also claim to have broken it")
+
+        ;; Only one break ever hit the database — not two separate submit-tx writes to the
+        ;; same alliance doc, and no second treaty-broken alert row on the defender.
+        (let [defender  (xt/entity (xt/db node) def-id)
+              alliances (biff/q (xt/db node) '{:find (pull a [*]) :where [[a :alliance/game _]]})]
+          (is (= 1 (count alliances)))
+          (is (= :broken (:alliance/status (first alliances))))
+          (is (nil? (:player/incoming-espionage-treaty-broken defender))))))))
 
 ;;;;
 ;;;; resolve-espionage — bomb success writes a single tx (DB-backed)
@@ -757,7 +956,7 @@
                                            :player/empire-name  "Defender"
                                            :player/agents       0}))
             ctx1     (assoc ctx0 :biff/db (xt/db node))
-            [result _] (#'resolution/resolve-espionage ctx1 att-id attacker game)
+            [result _] (#'resolution/resolve-espionage ctx1 att-id attacker game nil)
             defender (xt/entity (xt/db node) def-id)]
         (is (true? (:attacker-wins? result)))
         (is (some? (:player/incoming-bomb-result defender)))

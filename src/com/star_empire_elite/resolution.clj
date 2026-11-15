@@ -29,19 +29,30 @@
 ;;; for why a merely :proposed treaty is immune (it hasn't "arrived" yet). Called once per
 ;;; attack or espionage attempt, on the fresh-resolve path only. The treaty breaks whether or
 ;;; not the attack/espionage succeeds — the hostile act itself is what ends it.
+;;;
+;;; already-broken-id guards against a same-turn double break: resolve-combat and
+;;; resolve-espionage both read alliances off the one (:biff/db ctx) snapshot resolve-turn
+;;; captured for the whole turn, and resolve-combat's submit-tx (which sets the alliance to
+;;; :broken) does not refresh that snapshot. So if the Action-phase attack already broke this
+;;; same alliance, resolve-espionage's own read of it moments later would still see it as
+;;; :active and break it a second time — producing a duplicate :treaty-broken news event (see
+;;; resolve-turn). Passing the id resolve-combat already broke lets this call recognize "this
+;;; one's already gone" instead of relying on the stale read.
 (defn- break-treaty-if-active
   "If attacker-id and defender-id currently hold an active peace treaty, return the updated
-  (now :broken) alliance map; else nil. Pure data — the caller adds :db/doc-type and includes
-  it in the same submit-tx as the battle or espionage attempt, so the break applies
-  atomically with it. alliances is attacker-id's own live alliances (already loaded by the
-  caller — see resolve-combat's Invade/Raid branch, which also needs them for treaty-allies
-  and would otherwise query the same (game-id, attacker-id) pair twice).
+  (now :broken) alliance map; else nil, including when that treaty's :xt/id is
+  already-broken-id (it was already broken earlier this same turn resolution — see note
+  above). Pure data — the caller adds :db/doc-type and includes it in the same submit-tx as
+  the battle or espionage attempt, so the break applies atomically with it. alliances is
+  attacker-id's own live alliances (already loaded by the caller — see resolve-combat's
+  Invade/Raid branch, which also needs them for treaty-allies and would otherwise query the
+  same (game-id, attacker-id) pair twice).
 
   [alliances seq-of-alliance-map (attacker-id's), attacker-id uuid, defender-id uuid,
-   now Date] -> alliance-map | nil"
-  [alliances attacker-id defender-id now]
+   now Date, already-broken-id uuid-or-nil] -> alliance-map | nil"
+  [alliances attacker-id defender-id now already-broken-id]
   (let [treaty (diplomacy/active-treaty-between alliances attacker-id defender-id)]
-    (when treaty
+    (when (and treaty (not= (:xt/id treaty) already-broken-id))
       (diplomacy/break-by-attack treaty attacker-id now))))
 
 (defn- treaty-allies
@@ -79,7 +90,7 @@
 
 ;;; One tx map per ally whose forces joined a fight — subtracts their losses, recomputes
 ;;; score, and records an alert-ready summary. role/kind are carried in the summary (not just
-;;; implied) so a future :full treaty's allies can reuse this same function and the same
+;;; implied) so a :full treaty's allies reuse this same function and the same
 ;;; :player/incoming-ally-battles field/alert/card regardless of which side they joined.
 (defn- ally-update-tx
   "[ally player-map, game game-map, role keyword, kind keyword, battle-result battle-result-map,
@@ -273,9 +284,11 @@
           (if (= mode :strike)
             ;; --- Strike branch ---
             (let [raw-result    (combat/resolve-strike game player defender)
+                  ;; already-broken-id is nil: Action phase resolves first, so nothing could
+                  ;; already be broken this turn yet (see break-treaty-if-active above).
                   broken-alliance (break-treaty-if-active
                                     (diplomacy/alliances-for-player db (:player/game player) player-id)
-                                    player-id (:xt/id defender) (java.util.Date.))
+                                    player-id (:xt/id defender) (java.util.Date.) nil)
                   result        (cond-> raw-result
                                   broken-alliance (assoc :treaty-broken? true
                                                           :treaty-broken-kind (:alliance/kind broken-alliance)))
@@ -329,7 +342,7 @@
                   ;; combat/resolve-combat's :defender-allies/:attacker-allies options.
                   ;; Strike has no unit-vs-unit battle, so only invade/raid ever gather
                   ;; allies. kinds are picked by capability (const/kinds-where), not by name,
-                  ;; so a future :full treaty's allies join either side automatically.
+                  ;; so a :full treaty's allies join either side automatically.
                   ;; def-alliances/att-alliances are each loaded once and reused below —
                   ;; att-alliances also by break-treaty-if-active just below, instead of
                   ;; that querying the same (game-id, player-id) pair a second time.
@@ -352,8 +365,9 @@
                   pt-mil  (min (:mil raw-pt) (:player/mil-planets defender))
                   pt-erg  (min (:erg raw-pt) (:player/erg-planets defender))
                   pt-ore  (min (:ore raw-pt) (:player/ore-planets defender))
+                  ;; already-broken-id is nil here too — see the strike branch above.
                   broken-alliance (break-treaty-if-active
-                                    att-alliances player-id (:xt/id defender) (java.util.Date.))
+                                    att-alliances player-id (:xt/id defender) (java.util.Date.) nil)
                   capped       (cond-> (assoc result :planets-transferred {:mil pt-mil :erg pt-erg :ore pt-ore})
                                  broken-alliance (assoc :treaty-broken? true
                                                          :treaty-broken-kind (:alliance/kind broken-alliance)))
@@ -394,8 +408,8 @@
                   ;; :attacker-allies only carry each ally's id/name/contribution/losses,
                   ;; not their full player map or their treaty's real kind. Using each
                   ;; ally's actual :alliance/kind here (not a hard-coded :defence/:offence)
-                  ;; is what lets a future :full treaty's allies reuse ally-update-tx with
-                  ;; no change to this call site.
+                  ;; is what let a :full treaty's allies reuse ally-update-tx with no
+                  ;; change to this call site.
                   def-ally-txs (for [ally-result (:defender-allies capped)
                                      :let [entry (first (filter #(= (:xt/id (:player %)) (:ally-id ally-result))
                                                                 def-allies))]
@@ -498,8 +512,13 @@
   pending, and broken-alliance is the now-:broken alliance map if this espionage attempt
   broke an active peace treaty with the target (nil otherwise, including on every cache-hit
   — the break, like the attempt itself, only happens once, on first resolve). The treaty
-  breaks whether the attempt succeeds or fails — see break-treaty-if-active above."
-  [ctx player-id player game]
+  breaks whether the attempt succeeds or fails — see break-treaty-if-active above.
+
+  combat-broken-alliance is whatever resolve-combat broke earlier this same turn resolution
+  (or nil) — passed through so that an espionage attempt against the very same ally an
+  Action-phase attack just broke a treaty with doesn't break it again and double the
+  :treaty-broken news event; see break-treaty-if-active's already-broken-id note."
+  [ctx player-id player game combat-broken-alliance]
   (let [db                   (:biff/db ctx)
         pending-espionage    (:player/pending-espionage player)
         pending-espionage-op (:player/pending-espionage-op player)
@@ -516,7 +535,8 @@
                 defect?     (= pending-espionage-op "defect")
                 broken-alliance (break-treaty-if-active
                                    (diplomacy/alliances-for-player db (:player/game player) player-id)
-                                   player-id (:xt/id target) (java.util.Date.))
+                                   player-id (:xt/id target) (java.util.Date.)
+                                   (:xt/id combat-broken-alliance))
                 raw-result  (cond
                               incite?  (combat/resolve-incite    game player target)
                               bomb?    (combat/resolve-bomb      game player target)
@@ -831,9 +851,11 @@
 
   An Action-phase attack OR an espionage attempt against an active peace-treaty partner
   breaks that treaty, as part of the combat step (resolve-combat) or the espionage step
-  (resolve-espionage) respectively — either broken alliance produces its own :treaty-broken
+  (resolve-espionage) respectively — each broken alliance produces its own :treaty-broken
   event here, and :battle-result / :espionage-result each carry their own :treaty-broken?
-  flag for outcomes/outcomes-page.
+  flag for outcomes/outcomes-page. If both steps target the same ally in the same turn, only
+  the Action-phase break counts — resolve-espionage is told what resolve-combat already
+  broke so the same treaty is never broken (and reported) twice; see break-treaty-if-active.
 
   After resolution, writes game-event documents for any freshly resolved results.
   Cache-hit results (already persisted on a prior page load) do not produce duplicate
@@ -851,7 +873,8 @@
         fate-cached?      (some? (:player/last-fate-result player))
 
         [battle-result p1 combat-broken-alliance]     (resolve-combat    ctx player-id player game)
-        [espionage-result p2 espionage-broken-alliance] (resolve-espionage ctx player-id p1     game)
+        [espionage-result p2 espionage-broken-alliance] (resolve-espionage ctx player-id p1     game
+                                                                           combat-broken-alliance)
         [pop-growth       p3] (resolve-population          ctx player-id p2     game)
         [expense-penalty  p4] (resolve-expense-penalty     ctx player-id p3     game)
         [breakaway-result p5] (resolve-stability-breakaway ctx player-id p4     game)
@@ -891,7 +914,11 @@
                  ;; Same reasoning as combat-broken-alliance above, but for an espionage
                  ;; attempt — espionage-result itself has no :attacker-name field (see
                  ;; combat.clj's resolve-espionage/-incite/-bomb/-defect), so the attacker's
-                 ;; name comes from player directly instead.
+                 ;; name comes from player directly instead. espionage-broken-alliance can
+                 ;; never be the same alliance as combat-broken-alliance — resolve-espionage
+                 ;; was passed combat-broken-alliance and treats that one as already broken
+                 ;; (see break-treaty-if-active) — so this never double-records the same
+                 ;; treaty break as two events.
                  espionage-broken-alliance
                  (conj (events/event-of-treaty
                          espionage-broken-alliance :treaty-broken

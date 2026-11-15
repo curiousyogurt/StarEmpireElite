@@ -172,11 +172,10 @@
       ["3"  "Building"  "Purchase new units, ships, stations, and planets"]
       ["4"  "Action"    "Raid, invade, or strike an enemy empire"]
       ["5"  "Espionage" "Assign agents to spy on, destabilise, bomb, or infiltrate a rival"]
-      ["6"  "Outcomes"  "Nothing — combat, population, stability, and fate resolve automatically"]
+      ["6"  "Outcomes"  "Nothing: combat, population, stability, and fate resolve automatically"]
       ["7*" "Diplomacy" "Propose, accept, decline, withdraw, or end peace treaties"]])
     (prose
-      "* Diplomacy only opens once per round, right after Outcomes on the round's final turn — "
-      "not after every turn.")
+      "* Diplomacy opens once per round, right after Outcomes on the round's final turn.")
     (prose
       "The " [:span.italic "highlighted values"] " throughout this guide are specific to this galaxy: "
       "different galaxies may use different settings.")))
@@ -220,14 +219,14 @@
         "into four cards: Ore, Erg, Mil, and Econ (population tax plus the synergy bonus below).")
       (guide-table
        ["Source"                  "Credits"                                          "Food"                                          "Fuel"                                          "Soldiers"                                      "Fighters"                                      "Stations"]
-       [["Ore — each planet"      (v (ui/format-number (g game :game/ore-planet-credits const/ore-planet-credits))) "—"   "—"   "—"  "—"  "—"]
-        ["Erg — each planet"      "—"    (v (ui/format-number (g game :game/erg-planet-food const/erg-planet-food)))   (v (ui/format-number (g game :game/erg-planet-fuel const/erg-planet-fuel)))   "—"  "—"  "—"]
-        ["Mil — each planet"      "—"    "—"    "—"   (v (g game :game/mil-planet-soldiers const/mil-planet-soldiers))  (v (g game :game/mil-planet-fighters const/mil-planet-fighters))  (v (g game :game/mil-planet-stations const/mil-planet-stations))]
-        ["Econ — per million pop." (v (ui/format-number (g game :game/population-tax-credits const/population-tax-credits))) "—" "—" "—" "—" "—"]
-        ["Econ — synergy bonus"   (v (str "+0–" (pct bonus-rate) " of ore credits")) "—" "—" "—" "—" "—"]])
+       [["Ore (each planet)"      (v (ui/format-number (g game :game/ore-planet-credits const/ore-planet-credits))) "—"   "—"   "—"  "—"  "—"]
+        ["Erg (each planet)"      "—"    (v (ui/format-number (g game :game/erg-planet-food const/erg-planet-food)))   (v (ui/format-number (g game :game/erg-planet-fuel const/erg-planet-fuel)))   "—"  "—"  "—"]
+        ["Mil (each planet)"      "—"    "—"    "—"   (v (g game :game/mil-planet-soldiers const/mil-planet-soldiers))  (v (g game :game/mil-planet-fighters const/mil-planet-fighters))  (v (g game :game/mil-planet-stations const/mil-planet-stations))]
+        ["Econ (per million pop.)" (v (ui/format-number (g game :game/population-tax-credits const/population-tax-credits))) "—" "—" "—" "—" "—"]
+        ["Econ (synergy bonus)"   (v (str "+0–" (pct bonus-rate) " of ore credits")) "—" "—" "—" "—" "—"]])
       (prose
         "Synergy bonus: ore credits get a bonus for keeping your ore/erg/mil planet counts "
-        "close to equal — full ("
+        "close to equal. It's full ("
         (v (pct bonus-rate))
         ") at an exact match, tapering linearly to zero once your smallest planet type falls "
         "more than "
@@ -283,9 +282,9 @@
     (prose
       "Planet costs above are the base (1x) rate. Past "
       (v (ui/format-number (g game :game/planet-cost-ramp-min const/planet-cost-ramp-min)))
-      " planets of one type, each further one costs more — 2x base at "
+      " planets of one type, each further one costs more: 2x base at "
       (v (ui/format-number (g game :game/planet-cost-ramp-max const/planet-cost-ramp-max)))
-      " owned, climbing beyond that.")))
+      " owned, and it keeps climbing beyond that.")))
 
 ;;;;
 ;;;; Exchange
@@ -327,10 +326,9 @@
       (v (pct (g game :game/pop-random-min const/pop-random-min))) " and "
       (v (pct (g game :game/pop-random-max const/pop-random-max))) ".")
     (prose
-      "That growth also shrinks the closer you get to capacity — "
-      (v (str (int (g game :game/pop-capacity-per-planet const/pop-capacity-per-planet)) "M")) " per planet — "
-      "tapering toward zero rather than cutting off outright, so you creep up on the limit "
-      "instead of slamming into it.")
+      "That growth also shrinks as you approach capacity ("
+      (v (str (int (g game :game/pop-capacity-per-planet const/pop-capacity-per-planet)) "M")) " per planet). "
+      "It tapers toward zero, so you creep up on the limit instead of slamming into it.")
     (prose
       "Population pays " (v (ui/format-number (g game :game/population-tax-credits const/population-tax-credits)))
       " credits per million per turn, but also consumes "
@@ -349,13 +347,13 @@
       "At the end of each round, the game rolls d100 against breakaway: if the roll exceeds "
       "your stability plus "
       (v (g game :game/stability-breakaway-threshold const/stability-breakaway-threshold))
-      ", your empire fractures: you lose at least one planet, and that same percentage — "
-      "scaling up to "
+      ", your empire fractures: you lose at least one planet, and that same percentage "
+      "(up to "
       (v (str (g game :game/stability-breakaway-cap const/stability-breakaway-cap) "%"))
-      " the further the roll clears that threshold — is also stripped from your population, "
-      "credits, food, fuel, and military units/leaders.")
+      ", scaling with how far the roll clears that threshold) is also stripped from your "
+      "population, credits, food, fuel, and military units/leaders.")
     (prose
-      "A separate d100 roll checks for recovery — but only on a round where you paid your "
+      "A separate d100 roll checks for recovery, but only on a round where you paid your "
       "expenses in full and didn't just suffer a breakaway. If that roll falls below "
       "max(your stability, "
       (v (g game :game/stability-recovery-floor const/stability-recovery-floor))
@@ -370,8 +368,9 @@
     (prose
       "Stability cannot be incited below "
       (v (str (g game :game/incite-stability-floor const/incite-stability-floor) "%"))
-      " by espionage alone. This floor keeps rivals from using agents to trigger a breakaway cascade. "
-      "But cumulative combat losses and unpaid expenses can push you there.")))
+      " by espionage alone; that floor exists so rivals can't trigger a breakaway cascade with "
+      "agents alone. Combat losses and unpaid expenses aren't covered by it, though, and can "
+      "still push you lower.")))
 
 ;;;;
 ;;;; Combat
@@ -393,7 +392,7 @@
       ["Command ship"  "Space"    (v (g game :game/cmd-ship-power   const/cmd-ship-power))]
       ["Station"       "Space"    (v (str (g game :game/station-power const/station-power) " (defender only)"))]])
     (prose
-      "Generals and admirals aren't on this table — they carry no power of their own. "
+      "Generals and admirals aren't on this table: they carry no power of their own. "
       "Their entire contribution is the capped multiplier below.")
 
     (ui/section-label "LEADERSHIP MULTIPLIERS" "additive bonus on top of base 1.0")
@@ -415,10 +414,10 @@
 
     (ui/section-label "COMMAND CAPACITY" "hard caps on army and fleet size")
     (prose
-      "Generals and admirals cap how many soldiers and fighters can actually fight — anyone "
-      "beyond the cap sits out the battle entirely, contributing nothing. As an attacker you're "
-      "also capped by transports and carriers; defenders skip that cap since their forces are "
-      "already home.")
+      "Generals and admirals cap how many soldiers and fighters can actually fight. Anyone "
+      "beyond the cap sits out the battle entirely and contributes nothing. As an attacker "
+      "you're also capped by transports and carriers; defenders skip that cap since their "
+      "forces are already home.")
     (guide-table
      ["Leader"     "Capacity"                                                                  "Transport"  "Transport capacity"]
      [["General"   (v (str (g game :game/soldiers-per-general const/soldiers-per-general) " soldiers"))   "Transport" (v (str (g game :game/soldiers-per-transport const/soldiers-per-transport) " soldiers"))]
@@ -440,7 +439,7 @@
       "Both sides suffer losses that scale with the margin of victory. At an even margin, "
       "the loser takes " (v (pct (g game :game/combat-loss-floor const/combat-loss-floor)))
       " and the winner takes " (v (pct (g game :game/combat-winner-max const/combat-winner-max)))
-      " — two separately tunable rates that happen to match by default. As the margin widens, "
+      " (two separately tunable rates that happen to match by default). As the margin widens, "
       "the loser's rate climbs toward "
       (v (pct (g game :game/combat-loser-cap const/combat-loser-cap)))
       " while the winner's falls toward zero.")
@@ -465,7 +464,7 @@
     (prose
       "Agents are dug in and dispersed, so a strike destroys them at only "
       (v (pct (g game :game/strike-agent-mult const/strike-agent-mult)))
-      " of the normal rate. A strike is the only military action that can touch agents at all — "
+      " of the normal rate. A strike is the only military action that can touch agents at all; "
       "invasions and raids never do (see Espionage for how agents are normally lost).")
     (prose
       "Defenders intercept with stations. Each station adds "
@@ -500,7 +499,7 @@
       "Failed bomb agents are destroyed outright. Failed spy/incite/defect agents "
       "defect to the defender.")
 
-    (ui/section-label "DEFENSE — DIMINISHING RETURNS")
+    (ui/section-label "DEFENSE: DIMINISHING RETURNS")
     (let [threshold (g game :game/espionage-defense-threshold const/espionage-defense-threshold)
           exponent  (g game :game/espionage-defense-exponent const/espionage-defense-exponent)
           ;; Mirrors combat/effective-defense-agents' formula, for a live worked example
@@ -515,7 +514,7 @@
         " + surplus^" (v exponent) "). "
         "At 1,000 defending agents the effective count is roughly " (v worked) ", not 1,000."))
 
-    (ui/section-label "DEFECT — SPECIAL RULE")
+    (ui/section-label "DEFECT: SPECIAL RULE")
     (prose
       "For the Defect operation only, the defender commits just "
       (v (pct (g game :game/defect-defense-multiplier const/defect-defense-multiplier)))
@@ -591,8 +590,8 @@
           (fate-row "Migration Wave" "Population" "current population"            (g game :game/fate-migration-wave-lo const/fate-migration-wave-lo) (g game :game/fate-migration-wave-hi const/fate-migration-wave-hi))])]]
       (prose
         "Drought, Pirate Raid, and Reactor Breach can never take more food, credits, or fuel "
-        "than you actually have. But spending down before Outcomes doesn't dodge the disaster — "
-        "whatever portion couldn't be collected instead costs you stability, up to "
+        "than you actually have. Spending down before Outcomes doesn't dodge the disaster, "
+        "though: whatever portion couldn't be collected instead costs you stability, up to "
         (v (str (long (g game :game/fate-uncollected-stability-penalty const/fate-uncollected-stability-penalty)) "%")) ".")
       (prose "Fate events are visible to all players in the News feed. "))))
 
@@ -604,15 +603,15 @@
   (section "diplomacy" "DIPLOMACY" "treaties, negotiated once per round"
     (prose
       "The diplomacy window opens once per round, right after you finish the Outcomes phase "
-      "of the round's final turn — not every turn. From there you can propose, accept, "
+      "of the round's final turn. From there you can propose, accept, "
       "decline, withdraw, or end treaties before continuing on to the next round's "
       "Income phase.")
     (prose
       "You have " (v (g game :game/alliance-slots const/alliance-slots))
       " treaty slots. Active treaties and proposals you've sent both count against this "
       "limit; a proposal someone else has sent you does not, unless and until you accept it. "
-      "A pair holds at most one treaty at a time, of exactly one kind — Peace, Defence, "
-      "or Offence.")
+      "A pair holds at most one treaty at a time, of exactly one kind: Peace, Defence, "
+      "Offence, or Full.")
     (prose
       "A proposal is an envoy in transit: it doesn't “arrive” until the recipient "
       "reaches their own diplomacy phase, so nothing that happens to either side in the "
@@ -620,36 +619,38 @@
       "Withdraw it any time before it's answered. Either side can End an active treaty "
       "at any time from the diplomacy phase.")
     (prose
-      "Every choice on this page — Accept, Decline, Withdraw, End, and a new Propose — "
+      "Every choice on this page (Accept, Decline, Withdraw, End, and a new Propose) "
       "only highlights it. None of them take effect until you click End Current Round, and "
       "you can change your mind or cancel any of them before then. You can queue a decision "
       "on more than one relationship at once; only Propose is limited to one new offer per "
       "round.")
     (prose
       "Attacking an active treaty partner (Invade, Raid, or Strike), or running any "
-      "espionage operation against them, is still allowed — but it automatically breaks "
+      "espionage operation against them, is still allowed, but it automatically breaks "
       "the treaty the moment the attack or operation resolves. A small boxed “P” next to an "
       "empire's name on the Action and Espionage target tables means an active peace treaty; "
-      "“D” means an active defence treaty; “O” means an active offence treaty.")
+      "“D” means an active defence treaty; “O” means an active offence treaty; “F” means an "
+      "active full treaty.")
     (prose
       "An empire you already hold a treaty with never appears a second time in Propose a "
-      "Treaty — their Active Treaties row instead offers a radio to switch to one of the "
+      "Treaty. Their Active Treaties row instead offers a radio to switch to one of the "
       "other kinds, right next to End. Accepting a switch replaces your current treaty "
       "with the new one without spending a fresh slot or passing through End first.")
     (prose
-      "A Defence treaty means help in a fight: whenever you (or one of your other defence "
-      "allies) are Invaded or Raided — Strike has no unit-vs-unit battle, so it never pulls "
-      "allies in — each active defence ally commits "
+      "A Defence treaty means help in a fight. Whenever you, or one of your other defence "
+      "allies, are Invaded or Raided (Strike has no unit-vs-unit battle, so it never pulls "
+      "allies in), each active defence ally commits "
       (v (str (long (* 100 (g game :game/defence-treaty-contribution-rate
                               const/defence-treaty-contribution-rate))) "%"))
       " of their soldiers, transports, generals, fighters, carriers, and admirals to the "
       "fight, pooled with your own. Command ships, stations, and agents are never "
       "committed. Any losses from that pooled force are split back out afterward in "
       "proportion to what each of you put in, so an ally never loses more than they "
-      "contributed — see your Outcomes page for the full breakdown either way, as the "
+      "contributed. Check your Outcomes page for the full breakdown either way, as the "
       "defender or as the ally. An ally who separately holds any active treaty with your "
-      "attacker sits out that fight entirely rather than fight their own treaty partner; "
-      "help only ever comes from your direct allies, not a chain of their allies in turn.")
+      "attacker sits out that fight entirely rather than fight their own treaty partner. "
+      "Help only ever comes from your direct allies; it never chains through their allies "
+      "in turn.")
     (prose
       "An Offence treaty is the same idea on the attack: whenever you Invade or Raid an "
       "enemy, each active offence ally commits "
@@ -658,7 +659,12 @@
       " of their soldiers, transports, generals, fighters, carriers, and admirals to your "
       "attack, pooled with your own, with losses split back out the same way. An ally who "
       "separately holds any active treaty with the empire you're attacking sits out that "
-      "fight too, just as for Defence.")))
+      "fight too, just as for Defence.")
+    (prose
+      "A Full treaty is Defence and Offence combined, for one slot. The same ally helps "
+      "whenever you're Invaded or Raided, and whenever you Invade or Raid someone else, "
+      "contributing at the Defence rate when defending you and the Offence rate when "
+      "joining your attack, under the same sit-out and loss-split rules as both.")))
 
 ;;;;
 ;;;; Scoring
@@ -701,24 +707,24 @@
      (quick-start-section)
      (overview-section game)
      (starting-empire-section game)
-     (phase-banner "Phase 1 — Income")
+     (phase-banner "Phase 1: Income")
      (income-section game)
-     (phase-banner "Phase 2 — Expenses")
+     (phase-banner "Phase 2: Expenses")
      (expenses-section game)
-     (phase-banner "Phase 2a — Exchange")
+     (phase-banner "Phase 2a: Exchange")
      (exchange-section game)
-     (phase-banner "Phase 3 — Building")
+     (phase-banner "Phase 3: Building")
      (building-section game)
-     (phase-banner "Phase 4 — Action" "action")
+     (phase-banner "Phase 4: Action" "action")
      (combat-section game)
      (strikes-section game)
-     (phase-banner "Phase 5 — Espionage")
+     (phase-banner "Phase 5: Espionage")
      (espionage-section game)
-     (phase-banner "Phase 6 — Outcomes" "outcomes")
+     (phase-banner "Phase 6: Outcomes" "outcomes")
      (population-section game)
      (stability-section game)
      (fate-section game)
-     (phase-banner "Phase 7 — Diplomacy")
+     (phase-banner "Phase 7: Diplomacy")
      (diplomacy-section game)
      (scoring-section game)]
     (ui/phase-action-bar

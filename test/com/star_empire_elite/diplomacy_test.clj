@@ -124,15 +124,15 @@
 ;;;;
 
 (deftest test-proposable-kinds-no-relationship-offers-every-kind
-  (is (= #{:peace :defence :offence} (set (diplomacy/proposable-kinds [] a-id b-id)))))
+  (is (= #{:peace :defence :offence :full} (set (diplomacy/proposable-kinds [] a-id b-id)))))
 
 (deftest test-proposable-kinds-active-partner-offers-only-the-other-kinds
   (let [al [(alliance :active a-id b-id :peace)]]
-    (is (= #{:defence :offence} (set (diplomacy/proposable-kinds al a-id b-id))))
-    (is (= #{:defence :offence} (set (diplomacy/proposable-kinds al b-id a-id)))
+    (is (= #{:defence :offence :full} (set (diplomacy/proposable-kinds al a-id b-id))))
+    (is (= #{:defence :offence :full} (set (diplomacy/proposable-kinds al b-id a-id)))
         "either side sees the same offer"))
   (let [al [(alliance :active a-id b-id :defence)]]
-    (is (= #{:peace :offence} (set (diplomacy/proposable-kinds al a-id b-id))))))
+    (is (= #{:peace :offence :full} (set (diplomacy/proposable-kinds al a-id b-id))))))
 
 (deftest test-proposable-kinds-pending-proposal-offers-nothing
   (let [al [(alliance :proposed a-id b-id :peace)]]

@@ -889,7 +889,10 @@
     ;; warning and mode-badge's STABILITY badge), not red — unread alerts aren't all bad news.
     :unread {:bg "bg-[#2a2410]"   :border "border-[#facc15]" :text "text-[#facc15]" :icon "\u26a0" :caret "\u25be"}
     :read   {:bg "bg-transparent" :border "border-[#2a5a3c]" :text "text-[#7fa98c]" :icon "\u26a0" :caret "\u25be"}
-    :open   {:bg "bg-[#1a2a20]"   :border "border-[#4ade80]" :text "text-[#4ade80]" :icon "\u26a0" :caret "\u25b4"}))
+    ;; Open uses the SAME dim green as :read, not its own bright green \u2014 color signals
+    ;; unread-vs-not only; the caret (\u25b4 vs \u25be) and subtle bg tint are what distinguish
+    ;; an open panel from a closed one.
+    :open   {:bg "bg-[#1a2a20]"   :border "border-[#2a5a3c]" :text "text-[#7fa98c]" :icon "\u26a0" :caret "\u25b4"}))
 
 (defn alert-chip
   "Render the status-line summary chip: a polling wrapper (#alert-chip) around a <button>
@@ -1338,7 +1341,12 @@
              (when also-clear
                (str "document.querySelectorAll('" also-clear "').forEach(function(r){r.checked=false;r.dataset.was='false';});"))
              "}")))]
-   [:span.block.w-full.px-3.py-1.text-sm.font-bold.text-center.bg-black.border.transition-colors
+   ;; truncate (overflow-hidden + text-ellipsis + whitespace-nowrap) keeps a long label from
+   ;; spilling past the button's border when a caller's column is narrower than the label's
+   ;; natural width — e.g. diplomacy.clj's relation-table, whose table-layout: fixed columns
+   ;; shrink at narrow viewports instead of growing the table (unlike action/espionage's
+   ;; plain auto-layout table, where a column simply never shrinks below its content).
+   [:span.block.w-full.px-3.py-1.text-sm.font-bold.text-center.bg-black.border.transition-colors.truncate
     {:class "text-green-400 border-green-400 hover:text-yellow-400 hover:border-yellow-400 peer-checked:text-yellow-400 peer-checked:border-yellow-400 peer-checked:bg-yellow-400 peer-checked:bg-opacity-10"}
     label]])
 
@@ -1349,7 +1357,8 @@
   [radio-name label]
   [:label
    [:input.sr-only {:type "radio" :name radio-name :disabled true}]
-   [:span.block.w-full.px-3.py-1.text-sm.font-bold.text-center.bg-black.border.text-game-green-dim.border-game-border.cursor-not-allowed
+   ;; truncate — see op-radio-btn's matching comment above.
+   [:span.block.w-full.px-3.py-1.text-sm.font-bold.text-center.bg-black.border.text-game-green-dim.border-game-border.cursor-not-allowed.truncate
     label]])
 
 (defn selection-warning-div
