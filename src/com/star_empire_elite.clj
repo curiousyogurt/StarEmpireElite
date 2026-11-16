@@ -13,6 +13,12 @@
 
 (ns com.star-empire-elite
   (:require [com.biffweb :as biff]
+            ;; Biff 2's module/lifecycle system, and biff.background for scheduled tasks/queues.
+            ;; Everything else (config, the database, auth, middleware, etc.) still runs on
+            ;; Biff 1's com.biffweb, wrapped into biff.core modules via component-shim below.
+            ;; (biff.config is NOT adopted -- see note below.)
+            [com.biffweb.core :as biff.core]
+            [com.biffweb.background :as biff.background]
             ;; Application-specific modules
             [com.star-empire-elite.constants :as const]
             [com.star-empire-elite.email :as email]
@@ -165,7 +171,8 @@
    :biff/handler #'handler                 ; Main HTTP handler
    :biff/malli-opts #'malli-opts           ; Data validation config
    :biff.beholder/on-save #'on-save        ; File watch callback for development
-   :biff.middleware/on-error #'ui/on-error ; Error page rendering
+   :biff.middleware/on-error #'ui/on-error ; Error page rendering (reitit's 404/405/406 handling)
+   :biff.ring/on-error #'ui/on-error       ; Error page rendering (biff.ring/wrap-internal-error)
    :biff.xtdb/tx-fns biff/tx-fns           ; Database transaction functions
    ;; Application-specific state - WebSocket clients for real-time features
    :com.star-empire-elite/chat-clients (atom #{})})
@@ -177,22 +184,45 @@
 ;;;;
 ;;;; Component Configuration
 ;;;;
-;;;; Components are Biff's way of managing infrastructure services like databases, web servers, and 
+;;;; Components are Biff's way of managing infrastructure services like databases, web servers, and
 ;;;; background job processors. They start in a specific order and can depend on each other.
 ;;;;
+;;;; We run these on Biff 2's module system (biff.core): each infrastructure service is wrapped in
+;;;; a biff.core module via `component-shim`, which still calls the original Biff 1 component
+;;;; function and still honors any cleanup functions it conj's onto :biff/stop. The module system
+;;;; itself and scheduled tasks/queues (biff.background) have moved to Biff 2 -- everything else
+;;;; (config, XTDB, Jetty, etc.) is unchanged Biff 1 code. (biff.config, Biff 2's config loader,
+;;;; is NOT used here: it shares its Maven coordinate with the config library that com.biffweb
+;;;; v1.9.0 depends on internally for its own use-aero-config, so adding biff.config forces that
+;;;; shared artifact to the new, incompatible API and breaks every file that requires
+;;;; com.biffweb -- which, since this app's XTDB 1 usage has no Biff 2 equivalent, is effectively
+;;;; the whole codebase.)
+;;;;
 
-;;; System components that provide infrastructure services. Each component is a function that takes
-;;; the system map and adds functionality to it.
-(def components
-  [biff/use-aero-config      ; Configuration file loading (config.edn)
-   biff/use-xtdb             ; XTDB database setup and connection
-   biff/use-queues           ; Background job queues for async processing
-   biff/use-xtdb-tx-listener ; Database change notifications
-   biff/use-htmx-refresh     ; HTMX development auto-refresh
-   biff/use-jetty            ; Jetty web server
-   biff/use-chime            ; Scheduled tasks (cron-like functionality)
-   biff/use-beholder          ; File system watching for development
-   gamelog/use-game-logger])  ; Game action log file
+;;; Infrastructure modules, each a Biff 1 component wrapped for the biff.core module system,
+;;; except biff.background (Biff 2's scheduled-task/queue runner, replacing use-chime and
+;;; use-queues). biff.background's own :biff.core/init normally finds :biff.background/tasks and
+;;; :biff.background/queues by scanning a modules-var it's given -- but that would have to be the
+;;; same modules-var passed to biff.core/start (this system-modules list), and worker.clj's module
+;;; lives in a separate var (the application modules in `modules` below, used for routes/schema/
+;;; auth, unrelated to this infra list). Rather than merge those two lists just for this, we
+;;; override :biff.core/init to hand biff.background worker/tasks directly.
+(def system-modules
+  [(biff.core/component-shim ::use-aero-config biff/use-aero-config)           ; Configuration file loading (config.edn)
+   (biff.core/component-shim ::use-xtdb biff/use-xtdb)                         ; XTDB database setup and connection
+   (biff.core/component-shim ::use-xtdb-tx-listener biff/use-xtdb-tx-listener) ; Database change notifications
+   (biff.core/component-shim ::use-htmx-refresh biff/use-htmx-refresh)         ; HTMX development auto-refresh
+   (biff.core/component-shim ::use-jetty biff/use-jetty)                       ; Jetty web server
+   (-> (biff.background/module)                                               ; Scheduled tasks (cron-like functionality)
+       (assoc :biff.core/init (fn [_] {:biff.background/tasks worker/tasks})))
+   (biff.core/component-shim ::use-beholder biff/use-beholder)                 ; File system watching for development
+   (biff.core/component-shim ::use-game-logger gamelog/use-game-logger)])      ; Game action log file
+
+;;; The order modules start in. biff.core looks each module up by its :biff.core/id and starts them
+;;; in this sequence; it stops them in the reverse of this order.
+(def start-order
+  [::use-aero-config ::use-xtdb ::use-xtdb-tx-listener ::use-htmx-refresh
+   ::use-jetty :biff.background/module ::use-beholder ::use-game-logger])
 
 ;;;;
 ;;;; System Lifecycle Functions
@@ -203,14 +233,9 @@
 
 ;;; Initializes and starts all system components in the correct order
 (defn start []
-  ;; Components are applied in order using reduce. Each component function receives the system map
-  ;; and returns an updated version with new functionality.
-  (let [new-system (reduce (fn [system component]
-                             (log/info "starting:" (str component))
-                             ;; Each component adds its functionality to the system
-                             (component system))
-                           initial-system
-                           components)]
+  ;; biff.core/start runs each module in system-modules, in start-order, merging initial-system in
+  ;; first, and logs each module as it starts.
+  (let [new-system (biff.core/start initial-system #'system-modules start-order)]
     ;; Update the global system state with the fully initialized system
     (reset! system new-system)
     ;; Generate initial static assets for immediate availability
@@ -230,11 +255,10 @@
 ;;; Development helper that restarts the system with code changes; this is typically called from the
 ;;; repl during development sessions
 (defn refresh []
-  ;; Stop all running components gracefully by calling their cleanup functions
-  ;; :biff/stop contains cleanup functions added by components during startup
-  (doseq [f (:biff/stop @system)]
-    (log/info "stopping:" (str f))
-    (f))
+  ;; biff.core/stop stops each module in the reverse of start-order. For our component-shim'd
+  ;; modules, that means running whatever cleanup functions the underlying Biff 1 component
+  ;; conj'd onto :biff/stop during startup (see use-game-logger in log.clj for an example).
+  (biff.core/stop @system)
   ;; Reload changed namespaces using tools.namespace, which handles dependency
   ;; ordering automatically, then restart the system
   (tn-repl/refresh :after `start)

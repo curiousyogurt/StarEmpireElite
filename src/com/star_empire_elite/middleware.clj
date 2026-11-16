@@ -1,5 +1,6 @@
 (ns com.star-empire-elite.middleware
   (:require [com.biffweb :as biff]
+            [com.biffweb.ring :as biff.ring]
             [muuntaja.middleware :as muuntaja]
             [ring.middleware.anti-forgery :as csrf]
             [ring.middleware.defaults :as rd]
@@ -39,12 +40,31 @@
       (def response* response)
       response)))
 
+;; biff.ring's middleware reads :biff.ring/* keys instead of :biff.middleware/*. Bridge the ones
+;; we actually use here so we don't have to touch config.edn or system startup -- :biff/secret is
+;; a stable function reference (not request-dependent like :biff/db), so computing this fresh on
+;; every request costs nothing and avoids any startup-ordering concerns.
+(defn- wrap-biff-ring-compat [handler]
+  (fn [{:keys [biff/secret] :biff.middleware/keys [secure on-error] :as ctx}]
+    (handler (assoc ctx
+                     :biff.ring/cookie-secret (when secret (secret :biff.middleware/cookie-secret))
+                     :biff.ring/secure (if (some? secure) secure true)
+                     :biff.ring/on-error on-error))))
+
 (defn wrap-site-defaults [handler]
   (-> handler
       biff/wrap-render-rum
       biff/wrap-anti-forgery-websockets
+      ;; csrf/wrap-anti-forgery (token-based) is kept, not replaced -- Biff 1's own built-in
+      ;; authentication-module (com.biffweb.impl.auth/new-link, used for magic-link signin via
+      ;; :biff.auth/check-state, which this app leaves at its default true) reads
+      ;; :anti-forgery-token off the request map, a key only this middleware sets. Confirmed by
+      ;; testing: removing it crashes /auth/send-link with an NPE inside Biff 1's own auth code,
+      ;; not anything app-specific. wrap-csrf-protection below is an *additional* layer (a
+      ;; different, Sec-Fetch-Site/Origin-based check), not a swap.
       csrf/wrap-anti-forgery
-      biff/wrap-session
+      biff.ring/wrap-csrf-protection
+      biff.ring/wrap-session
       muuntaja/wrap-params
       muuntaja/wrap-format
       (rd/wrap-defaults (-> rd/site-defaults
@@ -61,8 +81,16 @@
 
 (defn wrap-base-defaults [handler]
   (-> handler
+      ;; biff.ring has no replacement for this: it unconditionally forces :scheme :https behind
+      ;; the reverse proxy. The app's nginx config sets Host but never X-Forwarded-Proto, so
+      ;; there's no header-based alternative to fall back on either -- without this, absolute
+      ;; redirects would be built as http:// in production.
       biff/wrap-https-scheme
-      biff/wrap-resource
-      biff/wrap-internal-error
-      biff/wrap-ssl
-      biff/wrap-log-requests))
+      biff.ring/wrap-resource
+      biff.ring/wrap-internal-error
+      biff.ring/wrap-ssl
+      biff/wrap-log-requests
+      ;; Must be outermost (last in this -> chain = first to run) so :biff.ring/* keys exist on
+      ;; ctx before any of the above read them -- otherwise they silently fall back to their own
+      ;; built-in defaults (e.g. wrap-ssl's :secure true), ignoring :biff.middleware/secure.
+      wrap-biff-ring-compat))

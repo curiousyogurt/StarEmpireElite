@@ -1,6 +1,7 @@
 (ns repl
   (:require [com.star-empire-elite :as main]
             [com.biffweb :as biff :refer [q]]
+            [com.biffweb.background :as biff.background]
             [clojure.edn :as edn]
             [clojure.java.io :as io]))
 
@@ -55,7 +56,7 @@
 
 (comment
   ;; Call this function if you make a change to main/initial-system,
-  ;; main/components, :tasks, :queues, config.env, or deps.edn.
+  ;; main/system-modules, main/start-order, :tasks, :queues, config.env, or deps.edn.
   (main/refresh)
 
   ;; Call this in dev if you'd like to add some seed data to your database. If
@@ -81,6 +82,7 @@
 
   (sort (keys (get-context)))
 
-  ;; Check the terminal for output.
-  (biff/submit-job (get-context) :echo {:foo "bar"})
-  (deref (biff/submit-job-for-result (get-context) :echo {:foo "bar"})))
+  ;; Submit a job to a queue defined in a module's :biff.background/queues map (this app doesn't
+  ;; currently define any). Fire-and-forget only -- biff.background has no result-returning
+  ;; equivalent of v1's submit-job-for-result.
+  (biff.background/submit-jobs (get-context) :echo [{:foo "bar"}]))

@@ -1,6 +1,15 @@
 {:paths ["src" "resources" "target/resources"]
  :deps {com.biffweb/biff           {:git/url "https://github.com/jacobobryant/biff",
                                     :git/sha "12d4ac6", :git/tag "v1.9.0"}
+        ;; Biff 2's module/lifecycle system, adopted alongside v1's com.biffweb (see
+        ;; docs/migrating-from-biff1.md and the comment on system-modules in
+        ;; com/star_empire_elite.clj). Everything else -- config, the database, auth -- still
+        ;; runs on v1's com.biffweb. (biff.config is deliberately NOT added here: it shares its
+        ;; Maven coordinate with v1's internal config dependency, so adding it would break every
+        ;; file that requires com.biffweb.)
+        com.biffweb/core           {:mvn/version "2.0.6"}
+        com.biffweb/background     {:mvn/version "2.0.6"}
+        com.biffweb/ring           {:mvn/version "2.0.6"}
         cheshire/cheshire          {:mvn/version "6.1.0"}
 
         ;; Notes on logging: https://gist.github.com/jacobobryant/76b7a08a07d5ef2cc076b048d078f1f3

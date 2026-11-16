@@ -26,7 +26,13 @@
     ;; You could send this as an email instead of printing.
     (log/info "WOAH there's a new user")))
 
+;; biff.background's scheduled-task runner captures ctx once at system-start and reuses that
+;; same (now-stale) map on every tick -- unlike v1's use-chime, it does not refresh :biff/db per
+;; firing. We call merge-context ourselves here to get a fresh db snapshot each time, reproducing
+;; what use-chime did automatically.
+(def tasks
+  [{:task (fn [ctx] (print-usage (biff/merge-context ctx)))
+    :schedule #(every-n-minutes 5)}])
+
 (def module
-  {:tasks [{:task #'print-usage
-            :schedule #(every-n-minutes 5)}]
-   :on-tx alert-new-user})
+  {:on-tx alert-new-user})
