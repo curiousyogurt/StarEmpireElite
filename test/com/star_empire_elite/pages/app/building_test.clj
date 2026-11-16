@@ -189,6 +189,19 @@
       (is (<= result utils/max-resource-amount))
       (is (pos? result)))))
 
+(deftest planet-cost-returns-long-when-intermediate-overflows
+  (testing "A quantity that overflows the ramp's intermediate BigInt math, but whose final cost
+            fits comfortably under the clamp, still comes back as a plain long — not a BigInt
+            that happens to be numerically small. (:player/credits is schema'd :int, which
+            malli checks with int?, false for BigInt — a BigInt here breaks the write.)"
+    (let [x        const/planet-cost-ramp-min
+          y        const/planet-cost-ramp-max
+          holdings (+ x (quot x 2))
+          result   (#'building/planet-cost const/ore-planet-cost holdings 100000000 x y)]
+      (is (= 2334444444322 result))
+      (is (instance? Long result))
+      (is (int? result)))))
+
 (deftest row-cost-each-column-matches-marginal-price
   (testing "row-cost with quantity 1 equals planet-cost evaluated once at current holdings"
     (let [game   (assoc test-game :game/planet-cost-ramp-min 10 :game/planet-cost-ramp-max 18

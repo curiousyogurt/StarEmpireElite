@@ -134,7 +134,10 @@
   here would throw instead of giving a silently wrong answer (Clojure's default operators are
   checked — see utils.clj). The final result is clamped to utils/max-resource-amount (no real
   credits balance exceeds that anyway) before returning, so every caller always gets back an
-  ordinary long and never has to handle a bignum itself.
+  ordinary long and never has to handle a bignum itself. Note that clamping alone isn't enough:
+  once +'/*' promotes to a BigInt, it STAYS a BigInt even after later arithmetic brings the value
+  back down below the clamp — (min bigint-in-range long) just returns the BigInt unchanged — so
+  each return path also wraps in `long` to coerce back down.
 
   [base-cost long, holdings long, quantity long, x long, y long] -> long"
   [base-cost holdings quantity x y]
@@ -144,7 +147,7 @@
           ramp-count (- quantity flat-count)
           flat-cost  (*' flat-count base-cost)]
       (if (zero? ramp-count)
-        (min flat-cost utils/max-resource-amount)
+        (long (min flat-cost utils/max-resource-amount))
         (let [ramp-start (max holdings x)
               a          (- ramp-start x)             ; ramp offset of the first ramp unit
               span       (- y x)
@@ -156,7 +159,7 @@
               extra      (quot (+' numerator (quot span 2)) span)
               ramp-cost  (+' (*' ramp-count base-cost) extra)
               total      (+' flat-cost ramp-cost)]
-          (min total utils/max-resource-amount))))))
+          (long (min total utils/max-resource-amount)))))))
 
 (defn- max-affordable-quantity
   "Largest quantity q such that (planet-cost base-cost holdings q x y) <= budget, found by
