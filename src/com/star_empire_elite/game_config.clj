@@ -189,6 +189,8 @@
     :type :int :min 0 :max utils/max-config-value :step 1 :default const/population-upkeep-food}
    {:key :game/population-upkeep-fuel :label "Population upkeep fuel" :category :expenses
     :type :int :min 0 :max utils/max-config-value :step 1 :default const/population-upkeep-fuel}
+   {:key :game/population-upkeep-saturation :label "Population upkeep saturation" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/population-upkeep-saturation}
 
    ;; Stability — grouped by the phase that triggers each change, not by topic
    {:key :game/capture-stability-penalty-per-planet :label "Capture stability penalty per planet" :category :action

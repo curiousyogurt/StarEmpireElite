@@ -251,6 +251,10 @@
 (def population-upkeep-food  1000)
 (def population-upkeep-fuel  1000)
 
+;; Above this population, food/fuel upkeep bends from linear to logarithmic growth (tax
+;; income stays linear), so a huge population stays feedable instead of draining the empire.
+(def population-upkeep-saturation 10000)
+
 ;;;;
 ;;;; Stability
 ;;;; Breakaway: if roll (1–100) > stability + threshold, the empire fractures — the same

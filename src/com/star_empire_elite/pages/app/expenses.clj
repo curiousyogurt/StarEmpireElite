@@ -43,6 +43,7 @@
 (ns com.star-empire-elite.pages.app.expenses
   (:require [clojure.string :as str]
             [com.biffweb :as biff]
+            [com.star-empire-elite.constants :as const]
             [com.star-empire-elite.ui :as ui]
             [com.star-empire-elite.utils :as utils]))
 
@@ -50,6 +51,22 @@
 ;;;;
 ;;;; Calculations
 ;;;;
+
+(defn population-upkeep
+  "Cost of feeding/fueling population, in one resource (food or fuel).
+
+  Linear below saturation (pop * rate), same as every other upkeep in this file. Above
+  saturation, growth bends to logarithmic instead: an empire-crashing population still
+  costs something, but no longer scales 1:1 with a count that can run into the quadrillions.
+  Value and slope match exactly at the saturation point, so there is no cliff — just a bend.
+  saturation <= 0 disables the bend (always linear), the same convention resolve-population
+  uses for a zero planet capacity.
+
+  [population int, rate int, saturation int] -> int"
+  [population rate saturation]
+  (if (or (<= saturation 0) (<= population saturation))
+    (* population rate)
+    (long (Math/round (* rate saturation (+ 1.0 (Math/log (/ population saturation))))))))
 
 (defn calculate-expenses
   "Calculate required upkeep costs for all empire assets using game constants.
@@ -63,7 +80,9 @@
   [player game]
   (let [planet-count (+ (:player/mil-planets player)
                         (:player/erg-planets player)
-                        (:player/ore-planets player))]
+                        (:player/ore-planets player))
+        pop          (:player/population player)
+        saturation   (get game :game/population-upkeep-saturation const/population-upkeep-saturation)]
     ;; Keys such as :player/soldiers are fully qualified keys in the player map.
     ;;                    asset-count-for-player       upkeep-cost-per-asset-in-game)
     {:planets-credits  (* planet-count                (:game/planet-upkeep-credits  game))
@@ -76,8 +95,8 @@
      :stations-fuel    (* (:player/stations   player) (:game/station-upkeep-fuel    game))
      :agents-food      (* (:player/agents     player) (:game/agent-upkeep-food      game))
      :agents-fuel      (* (:player/agents     player) (:game/agent-upkeep-fuel      game))
-     :population-food  (* (:player/population player) (:game/population-upkeep-food game))
-     :population-fuel  (* (:player/population player) (:game/population-upkeep-fuel game))}))
+     :population-food  (population-upkeep pop (:game/population-upkeep-food game) saturation)
+     :population-fuel  (population-upkeep pop (:game/population-upkeep-fuel game) saturation)}))
 
 (defn calculate-expense-totals
   "Aggregate per-category required expenses into per-resource totals.

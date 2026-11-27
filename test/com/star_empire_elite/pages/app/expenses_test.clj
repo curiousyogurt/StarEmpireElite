@@ -75,6 +75,17 @@
       (is (= (* 9000 2) (:population-food req)))
       (is (= (* 9000 7) (:population-fuel req))))))
 
+(deftest test-population-upkeep
+  (testing "Linear below and at saturation, logarithmic beyond, matching at the bend"
+    (is (= (* 500 2) (expenses/population-upkeep 500 2 10000)))
+    (is (= (* 10000 2) (expenses/population-upkeep 10000 2 10000)))
+    (let [above (expenses/population-upkeep 354100000000 2 10000)]
+      (is (< above (* 354100000000 2)))
+      (is (= (long (Math/round (* 2 10000 (+ 1.0 (Math/log (/ 354100000000 10000))))))
+             above))))
+  (testing "Saturation <= 0 disables the bend (always linear)"
+    (is (= (* 999999 2) (expenses/population-upkeep 999999 2 0)))))
+
 (deftest test-calculate-expense-totals
   (testing "Aggregates per-category expenses into per-resource totals"
     (let [req    (expenses/calculate-expenses test-player test-game)

@@ -251,7 +251,11 @@
       ["Each station"   (v (ui/format-number (g game :game/station-upkeep-credits const/station-upkeep-credits)))  "—"   (v (ui/format-number (g game :game/station-upkeep-fuel const/station-upkeep-fuel)))]
       ["Each agent"     "—"   (v (g game :game/agent-upkeep-food const/agent-upkeep-food))   (v (g game :game/agent-upkeep-fuel const/agent-upkeep-fuel))]
       ["Per million pop." "—" (v (ui/format-number (g game :game/population-upkeep-food const/population-upkeep-food))) (v (ui/format-number (g game :game/population-upkeep-fuel const/population-upkeep-fuel)))]])
-    (prose "Transports, carriers, generals, admirals, and command ships have no recurring upkeep cost.")))
+    (prose "Transports, carriers, generals, admirals, and command ships have no recurring upkeep cost.")
+    (prose
+      "Population food/fuel upkeep stops scaling 1:1 once your population passes "
+      (v (ui/format-population (g game :game/population-upkeep-saturation const/population-upkeep-saturation)))
+      " — beyond that it grows much more slowly, so a huge population stays affordable to feed.")))
 
 ;;;;
 ;;;; Building
@@ -333,8 +337,11 @@
       "Population pays " (v (ui/format-number (g game :game/population-tax-credits const/population-tax-credits)))
       " credits per million per turn, but also consumes "
       (v (ui/format-number (g game :game/population-upkeep-food const/population-upkeep-food))) " food and "
-      (v (ui/format-number (g game :game/population-upkeep-fuel const/population-upkeep-fuel))) " fuel per million per turn. "
-      "A large population is powerful but expensive to feed.")))
+      (v (ui/format-number (g game :game/population-upkeep-fuel const/population-upkeep-fuel))) " fuel per million per turn "
+      "— up to " (v (ui/format-population (g game :game/population-upkeep-saturation const/population-upkeep-saturation)))
+      " population. Past that, food/fuel upkeep grows much more slowly than population itself, "
+      "while the tax credits keep scaling at the full rate: a huge population stays powerful "
+      "without becoming impossible to feed.")))
 
 ;;;;
 ;;;; Stability

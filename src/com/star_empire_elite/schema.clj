@@ -142,6 +142,7 @@
           [:game/agent-upkeep-fuel         :int]
           [:game/population-upkeep-food    :int]
           [:game/population-upkeep-fuel    :int]
+          [:game/population-upkeep-saturation {:optional true} :int]
 
           ;; Building/purchase cost constants (add these to your :game schema)
           [:game/soldier-cost            :int]
