@@ -15,6 +15,9 @@
 (def test-player-id #uuid "00000000-0000-0000-0000-000000000002")
 
 ;; Sample player and game for testing
+;; Every unit type's food/fuel rate is given a distinct, non-zero value (even units that are
+;; organic-only or mechanical-only by default) so test-calculate-expenses-basic can verify each
+;; term in unit-upkeep-rates is actually being summed, not just the pre-split subset.
 (def test-game
   (merge helpers/game-defaults
   {:xt/id test-game-id
@@ -22,10 +25,29 @@
    :game/planet-upkeep-food 1
    :game/soldier-upkeep-credits 6
    :game/soldier-upkeep-food 9
+   :game/soldier-upkeep-fuel 5
+   :game/general-upkeep-credits 30
+   :game/general-upkeep-food 11
+   :game/general-upkeep-fuel 13
+   :game/admiral-upkeep-credits 40
+   :game/admiral-upkeep-food 17
+   :game/admiral-upkeep-fuel 19
    :game/fighter-upkeep-credits 4
+   :game/fighter-upkeep-food 2
    :game/fighter-upkeep-fuel 3
    :game/station-upkeep-credits 12
+   :game/station-upkeep-food 10
    :game/station-upkeep-fuel 8
+   :game/transport-upkeep-credits 50
+   :game/transport-upkeep-food 4
+   :game/transport-upkeep-fuel 14
+   :game/carrier-upkeep-credits 60
+   :game/carrier-upkeep-food 6
+   :game/carrier-upkeep-fuel 18
+   :game/cmd-ship-upkeep-credits 70
+   :game/cmd-ship-upkeep-food 20
+   :game/cmd-ship-upkeep-fuel 22
+   :game/agent-upkeep-credits 3
    :game/agent-upkeep-food 16
    :game/agent-upkeep-fuel 9
    :game/population-upkeep-food 2
@@ -47,6 +69,11 @@
    :player/fighters 7
    :player/stations 2
    :player/agents 1500
+   :player/generals 4
+   :player/admirals 5
+   :player/transports 6
+   :player/carriers 8
+   :player/cmd-ships 2
    :player/population 9000})
 
 ;;;;
@@ -59,18 +86,24 @@
       ;; planets: (2+2+1)=5 planets
       (is (= (* 5 75) (:planets-credits req)))
       (is (= (* 5  1) (:planets-food    req)))
-      ;; soldiers
+      ;; credits upkeep applies to every unit type now; distinct test rates below exercise
+      ;; every term.
       (is (= (* 3000  6) (:soldiers-credits req)))
-      (is (= (* 3000  9) (:soldiers-food    req)))
-      ;; fighters
       (is (= (* 7  4) (:fighters-credits req)))
-      (is (= (* 7  3) (:fighters-fuel    req)))
-      ;; stations
       (is (= (* 2 12) (:stations-credits req)))
-      (is (= (* 2  8) (:stations-fuel    req)))
-      ;; agents
-      (is (= (* 1500 16) (:agents-food req)))
-      (is (= (* 1500  9) (:agents-fuel req)))
+      (is (= (* 4 30) (:generals-credits req)))
+      (is (= (* 5 40) (:admirals-credits req)))
+      (is (= (* 6 50) (:transports-credits req)))
+      (is (= (* 8 60) (:carriers-credits req)))
+      (is (= (* 2 70) (:cmd-ships-credits req)))
+      (is (= (* 1500 3) (:agents-credits req)))
+      ;; military-food/-fuel sum every unit type in unit-upkeep-rates (soldiers, agents,
+      ;; generals, admirals, fighters, stations, transports, carriers, cmd-ships) — each term
+      ;; below exercises one row of that table.
+      (is (= (+ (* 3000 9) (* 1500 16) (* 4 11) (* 5 17) (* 7 2) (* 2 10) (* 6 4) (* 8 6) (* 2 20))
+             (:military-food req)))
+      (is (= (+ (* 3000 5) (* 1500 9) (* 4 13) (* 5 19) (* 7 3) (* 2 8) (* 6 14) (* 8 18) (* 2 22))
+             (:military-fuel req)))
       ;; population
       (is (= (* 9000 2) (:population-food req)))
       (is (= (* 9000 7) (:population-fuel req))))))
@@ -86,18 +119,29 @@
   (testing "Saturation <= 0 disables the bend (always linear)"
     (is (= (* 999999 2) (expenses/population-upkeep 999999 2 0)))))
 
+(deftest test-unit-upkeep
+  (testing "Sums food or fuel upkeep across every row in unit-upkeep-rates"
+    (is (= (+ (* 3000 9) (* 1500 16) (* 4 11) (* 5 17) (* 7 2) (* 2 10) (* 6 4) (* 8 6) (* 2 20))
+           (expenses/unit-upkeep test-player test-game :food-key)))
+    (is (= (+ (* 3000 5) (* 1500 9) (* 4 13) (* 5 19) (* 7 3) (* 2 8) (* 6 14) (* 8 18) (* 2 22))
+           (expenses/unit-upkeep test-player test-game :fuel-key))))
+  (testing "A unit type missing from the player map contributes 0, not an NPE"
+    (let [sparse-player {:player/soldiers 10}]
+      (is (= (* 10 9) (expenses/unit-upkeep sparse-player test-game :food-key))))))
+
 (deftest test-calculate-expense-totals
   (testing "Aggregates per-category expenses into per-resource totals"
     (let [req    (expenses/calculate-expenses test-player test-game)
           totals (expenses/calculate-expense-totals req)]
-      (is (= (+ (:planets-credits req) (:soldiers-credits req)
-                (:fighters-credits req) (:stations-credits req))
+      (is (= (+ (:planets-credits req)    (:soldiers-credits req)
+                (:fighters-credits req)   (:stations-credits req)
+                (:generals-credits req)   (:admirals-credits req)
+                (:transports-credits req) (:carriers-credits req)
+                (:cmd-ships-credits req)  (:agents-credits req))
              (:credits totals)))
-      (is (= (+ (:planets-food req) (:soldiers-food req)
-                (:agents-food req) (:population-food req))
+      (is (= (+ (:planets-food req) (:military-food req) (:population-food req))
              (:food totals)))
-      (is (= (+ (:fighters-fuel req) (:stations-fuel req)
-                (:agents-fuel req) (:population-fuel req))
+      (is (= (+ (:military-fuel req) (:population-fuel req))
              (:fuel totals))))))
 
 (deftest test-calculate-resources-after-expenses
@@ -242,6 +286,11 @@
                                :player/fighters    0
                                :player/stations    0
                                :player/agents      0
+                               :player/generals    0
+                               :player/admirals    0
+                               :player/transports  0
+                               :player/carriers    0
+                               :player/cmd-ships   0
                                :player/population  0
                                :player/credits     1000
                                :player/food        800

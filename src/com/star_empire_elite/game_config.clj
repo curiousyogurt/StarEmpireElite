@@ -217,14 +217,52 @@
     :type :int :min 0 :max utils/max-config-value :step 1 :default const/soldier-upkeep-credits}
    {:key :game/soldier-upkeep-food :label "Soldier upkeep food" :category :expenses
     :type :int :min 0 :max utils/max-config-value :step 1 :default const/soldier-upkeep-food}
+   {:key :game/soldier-upkeep-fuel :label "Soldier upkeep fuel" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/soldier-upkeep-fuel}
+   {:key :game/general-upkeep-credits :label "General upkeep credits" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/general-upkeep-credits}
+   {:key :game/general-upkeep-food :label "General upkeep food" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/general-upkeep-food}
+   {:key :game/general-upkeep-fuel :label "General upkeep fuel" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/general-upkeep-fuel}
+   {:key :game/admiral-upkeep-credits :label "Admiral upkeep credits" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/admiral-upkeep-credits}
+   {:key :game/admiral-upkeep-food :label "Admiral upkeep food" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/admiral-upkeep-food}
+   {:key :game/admiral-upkeep-fuel :label "Admiral upkeep fuel" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/admiral-upkeep-fuel}
    {:key :game/fighter-upkeep-credits :label "Fighter upkeep credits" :category :expenses
     :type :int :min 0 :max utils/max-config-value :step 1 :default const/fighter-upkeep-credits}
+   {:key :game/fighter-upkeep-food :label "Fighter upkeep food" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/fighter-upkeep-food}
    {:key :game/fighter-upkeep-fuel :label "Fighter upkeep fuel" :category :expenses
     :type :int :min 0 :max utils/max-config-value :step 1 :default const/fighter-upkeep-fuel}
    {:key :game/station-upkeep-credits :label "Station upkeep credits" :category :expenses
     :type :int :min 0 :max utils/max-config-value :step 1 :default const/station-upkeep-credits}
+   {:key :game/station-upkeep-food :label "Station upkeep food" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/station-upkeep-food}
    {:key :game/station-upkeep-fuel :label "Station upkeep fuel" :category :expenses
     :type :int :min 0 :max utils/max-config-value :step 1 :default const/station-upkeep-fuel}
+   {:key :game/transport-upkeep-credits :label "Transport upkeep credits" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/transport-upkeep-credits}
+   {:key :game/transport-upkeep-food :label "Transport upkeep food" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/transport-upkeep-food}
+   {:key :game/transport-upkeep-fuel :label "Transport upkeep fuel" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/transport-upkeep-fuel}
+   {:key :game/carrier-upkeep-credits :label "Carrier upkeep credits" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/carrier-upkeep-credits}
+   {:key :game/carrier-upkeep-food :label "Carrier upkeep food" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/carrier-upkeep-food}
+   {:key :game/carrier-upkeep-fuel :label "Carrier upkeep fuel" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/carrier-upkeep-fuel}
+   {:key :game/cmd-ship-upkeep-credits :label "Command ship upkeep credits" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/cmd-ship-upkeep-credits}
+   {:key :game/cmd-ship-upkeep-food :label "Command ship upkeep food" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/cmd-ship-upkeep-food}
+   {:key :game/cmd-ship-upkeep-fuel :label "Command ship upkeep fuel" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/cmd-ship-upkeep-fuel}
+   {:key :game/agent-upkeep-credits :label "Agent upkeep credits" :category :expenses
+    :type :int :min 0 :max utils/max-config-value :step 1 :default const/agent-upkeep-credits}
    {:key :game/agent-upkeep-food :label "Agent upkeep food" :category :expenses
     :type :int :min 0 :max utils/max-config-value :step 1 :default const/agent-upkeep-food}
    {:key :game/agent-upkeep-fuel :label "Agent upkeep fuel" :category :expenses

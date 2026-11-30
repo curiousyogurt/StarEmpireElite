@@ -298,6 +298,25 @@
   [resources-after]
   (>= (:credits resources-after) 0))
 
+(defn projected-unit-counts
+  "Player's unit counts after proposed purchases and new mil-planet production, keyed by the
+  :player/... keys expenses/unit-upkeep-rates expects. Shared by projection-grid and its HTMX
+  OOB handler so both compute military-food/military-fuel via expenses/unit-upkeep instead of
+  each re-deriving which units pay what.
+
+  [player player-map, quantities purchase-quantities,
+   mil-output {:soldiers int, :fighters int, :stations int}] -> {:player/soldiers int, ...}"
+  [player quantities mil-output]
+  {:player/soldiers   (+ (:player/soldiers   player) (:soldiers   quantities 0) (:soldiers mil-output))
+   :player/fighters   (+ (:player/fighters   player) (:fighters   quantities 0) (:fighters mil-output))
+   :player/stations   (+ (:player/stations   player) (:stations   quantities 0) (:stations mil-output))
+   :player/agents     (+ (:player/agents     player) (:agents     quantities 0))
+   :player/generals   (+ (:player/generals   player) (:generals   quantities 0))
+   :player/admirals   (+ (:player/admirals   player) (:admirals   quantities 0))
+   :player/transports (+ (:player/transports player) (:transports quantities 0))
+   :player/carriers   (+ (:player/carriers   player) (:carriers   quantities 0))
+   :player/cmd-ships  (+ (:player/cmd-ships  player) (:cmd-ships  quantities 0))})
+
 
 ;;;;
 ;;;; UI Components
@@ -365,7 +384,10 @@
         proj-soldiers     (+ (:player/soldiers player) (:soldiers quantities) mil-soldiers)
         proj-fighters     (+ (:player/fighters player) (:fighters quantities) mil-fighters)
         proj-stations     (+ (:player/stations player) (:stations quantities) mil-stations)
-        proj-agents       (+ (:player/agents player) (:agents quantities))
+        proj-generals     (+ (:player/generals player) (:generals quantities))
+        proj-admirals     (+ (:player/admirals player) (:admirals quantities))
+        proj-counts       (projected-unit-counts player quantities
+                            {:soldiers mil-soldiers :fighters mil-fighters :stations mil-stations})
 
         ;; Credits
         credits-current   (- (:player/credits player)
@@ -374,7 +396,13 @@
                              (* new-total-planets (:game/planet-upkeep-credits game)))
         military-cr       (- (+ (* proj-soldiers (:game/soldier-upkeep-credits game))
                                 (* proj-fighters (:game/fighter-upkeep-credits game))
-                                (* proj-stations (:game/station-upkeep-credits game))))
+                                (* proj-stations (:game/station-upkeep-credits game))
+                                (* proj-generals (:game/general-upkeep-credits game))
+                                (* proj-admirals (:game/admiral-upkeep-credits game))
+                                (* (:player/transports proj-counts) (:game/transport-upkeep-credits game))
+                                (* (:player/carriers   proj-counts) (:game/carrier-upkeep-credits   game))
+                                (* (:player/cmd-ships  proj-counts) (:game/cmd-ship-upkeep-credits  game))
+                                (* (:player/agents     proj-counts) (:game/agent-upkeep-credits     game))))
         tax-cr            (* (:player/population player) (:game/population-tax-credits game))
         credits-total     (+ credits-current planets-cr military-cr tax-cr)
 
@@ -382,17 +410,14 @@
         food-current      (:player/food player)
         planets-food      (- (* new-erg-planets (:game/erg-planet-food game))
                              (* new-total-planets (:game/planet-upkeep-food game)))
-        military-food     (- (+ (* proj-soldiers (:game/soldier-upkeep-food game))
-                                (* proj-agents (:game/agent-upkeep-food game))))
+        military-food     (- (expenses/unit-upkeep proj-counts game :food-key))
         pop-food          (- (:population-food required))
         food-total        (+ food-current planets-food military-food pop-food)
 
         ;; Fuel
         fuel-current      (:player/fuel player)
         planets-fuel      (* new-erg-planets (:game/erg-planet-fuel game))
-        military-fuel     (- (+ (* proj-fighters (:game/fighter-upkeep-fuel game))
-                                (* proj-stations (:game/station-upkeep-fuel game))
-                                (* proj-agents (:game/agent-upkeep-fuel game))))
+        military-fuel     (- (expenses/unit-upkeep proj-counts game :fuel-key))
         pop-fuel          (- (:population-fuel required))
         fuel-total        (+ fuel-current planets-fuel military-fuel pop-fuel)]
 
@@ -637,25 +662,31 @@
           proj-soldiers     (+ (:player/soldiers player) (:soldiers quantities) mil-soldiers)
           proj-fighters     (+ (:player/fighters player) (:fighters quantities) mil-fighters)
           proj-stations     (+ (:player/stations player) (:stations quantities) mil-stations)
-          proj-agents       (+ (:player/agents player) (:agents quantities))
+          proj-generals     (+ (:player/generals player) (:generals quantities))
+          proj-admirals     (+ (:player/admirals player) (:admirals quantities))
+          proj-counts       (projected-unit-counts player quantities
+                              {:soldiers mil-soldiers :fighters mil-fighters :stations mil-stations})
           credits-current   (- (:player/credits player) total)
           planets-cr        (- (* new-ore-planets (:game/ore-planet-credits game))
                                (* new-total-planets (:game/planet-upkeep-credits game)))
           military-cr       (- (+ (* proj-soldiers (:game/soldier-upkeep-credits game))
                                   (* proj-fighters (:game/fighter-upkeep-credits game))
-                                  (* proj-stations (:game/station-upkeep-credits game))))
+                                  (* proj-stations (:game/station-upkeep-credits game))
+                                  (* proj-generals (:game/general-upkeep-credits game))
+                                  (* proj-admirals (:game/admiral-upkeep-credits game))
+                                  (* (:player/transports proj-counts) (:game/transport-upkeep-credits game))
+                                  (* (:player/carriers   proj-counts) (:game/carrier-upkeep-credits   game))
+                                  (* (:player/cmd-ships  proj-counts) (:game/cmd-ship-upkeep-credits  game))
+                                  (* (:player/agents     proj-counts) (:game/agent-upkeep-credits     game))))
           tax-cr            (* (:player/population player) (:game/population-tax-credits game))
           credits-total     (+ credits-current planets-cr military-cr tax-cr)
           planets-food      (- (* new-erg-planets (:game/erg-planet-food game))
                                (* new-total-planets (:game/planet-upkeep-food game)))
-          military-food     (- (+ (* proj-soldiers (:game/soldier-upkeep-food game))
-                                  (* proj-agents (:game/agent-upkeep-food game))))
+          military-food     (- (expenses/unit-upkeep proj-counts game :food-key))
           food-total        (+ (:player/food player) planets-food military-food
                                (- (:population-food required)))
           planets-fuel      (* new-erg-planets (:game/erg-planet-fuel game))
-          military-fuel     (- (+ (* proj-fighters (:game/fighter-upkeep-fuel game))
-                                  (* proj-stations (:game/station-upkeep-fuel game))
-                                  (* proj-agents (:game/agent-upkeep-fuel game))))
+          military-fuel     (- (expenses/unit-upkeep proj-counts game :fuel-key))
           fuel-total        (+ (:player/fuel player) planets-fuel military-fuel
                                (- (:population-fuel required)))
           oob-total  (fn [id t]

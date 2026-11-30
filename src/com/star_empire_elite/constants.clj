@@ -297,22 +297,56 @@
 
 ;;;;
 ;;;; Upkeep / Expenses
-;;;; Cost to maintain units and infrastructure per round.
+;;;; Cost to maintain units and infrastructure per round. Every unit type has both a food and a
+;;;; fuel constant, even when its default is 0 — this keeps every unit admin-tunable via
+;;;; game-config without special-casing which units pay what (see expenses.clj/unit-upkeep-rates,
+;;;; the single table that reads all of them).
+;;;;
+;;;; Defaults follow one rule: organic units (soldiers, agents) cost food; mechanical units
+;;;; (fighters, stations, transports, carriers, cmd-ships) cost fuel; population costs both,
+;;;; since it represents the whole empire. Every unit type also draws credits upkeep.
+;;;;
 
 (def planet-upkeep-credits  1000)
 (def planet-upkeep-food     300)
 
 (def soldier-upkeep-credits 25)
 (def soldier-upkeep-food    20)
+(def soldier-upkeep-fuel    0)
+
+(def general-upkeep-credits 1000)
+(def general-upkeep-food    0)
+(def general-upkeep-fuel    0)
+
+(def admiral-upkeep-credits 1000)
+(def admiral-upkeep-food    0)
+(def admiral-upkeep-fuel    0)
 
 (def fighter-upkeep-credits 100)
+(def fighter-upkeep-food    0)
 (def fighter-upkeep-fuel    20)
 
 (def station-upkeep-credits 100)
+(def station-upkeep-food    0)
 (def station-upkeep-fuel    20)
 
-(def agent-upkeep-food      20)
-(def agent-upkeep-fuel      20)
+;; About 1% of purchase cost (see transport-cost/carrier-cost/cmd-ship-cost below) — the same
+;; ratio fighters and stations already pay. Costlier capital ships burn more fuel.
+(def transport-upkeep-credits 500)
+(def transport-upkeep-food    0)
+(def transport-upkeep-fuel    50)
+
+(def carrier-upkeep-credits 500)
+(def carrier-upkeep-food    0)
+(def carrier-upkeep-fuel    70)
+
+(def cmd-ship-upkeep-credits 1000)
+(def cmd-ship-upkeep-food    0)
+(def cmd-ship-upkeep-fuel    600)
+
+(def agent-upkeep-credits 25)
+(def agent-upkeep-food    20)
+(def agent-upkeep-fuel    0) ; agents are organic — food only
 
 ;;;;
 ;;;; Building Costs

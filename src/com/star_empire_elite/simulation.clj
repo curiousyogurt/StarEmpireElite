@@ -15,15 +15,36 @@
    :planet-upkeep-credits  const/planet-upkeep-credits
    :planet-upkeep-food     const/planet-upkeep-food
 
-   ;; Unit upkeep (transports, generals, carriers, admirals, cmd-ships are free)
-   :soldier-upkeep-credits const/soldier-upkeep-credits
-   :soldier-upkeep-food    const/soldier-upkeep-food
-   :fighter-upkeep-credits const/fighter-upkeep-credits
-   :fighter-upkeep-fuel    const/fighter-upkeep-fuel
-   :station-upkeep-credits const/station-upkeep-credits
-   :station-upkeep-fuel    const/station-upkeep-fuel
-   :agent-upkeep-food      const/agent-upkeep-food
-   :agent-upkeep-fuel      const/agent-upkeep-fuel
+   ;; Unit upkeep — organic units (soldiers, agents) cost food; mechanical units (fighters,
+   ;; stations, transports, carriers, cmd-ships) cost fuel; soldiers, generals, and admirals
+   ;; also cost credits.
+   :soldier-upkeep-credits   const/soldier-upkeep-credits
+   :soldier-upkeep-food      const/soldier-upkeep-food
+   :soldier-upkeep-fuel      const/soldier-upkeep-fuel
+   :general-upkeep-credits   const/general-upkeep-credits
+   :general-upkeep-food      const/general-upkeep-food
+   :general-upkeep-fuel      const/general-upkeep-fuel
+   :admiral-upkeep-credits   const/admiral-upkeep-credits
+   :admiral-upkeep-food      const/admiral-upkeep-food
+   :admiral-upkeep-fuel      const/admiral-upkeep-fuel
+   :fighter-upkeep-credits   const/fighter-upkeep-credits
+   :fighter-upkeep-food      const/fighter-upkeep-food
+   :fighter-upkeep-fuel      const/fighter-upkeep-fuel
+   :station-upkeep-credits   const/station-upkeep-credits
+   :station-upkeep-food      const/station-upkeep-food
+   :station-upkeep-fuel      const/station-upkeep-fuel
+   :transport-upkeep-credits const/transport-upkeep-credits
+   :transport-upkeep-food    const/transport-upkeep-food
+   :transport-upkeep-fuel    const/transport-upkeep-fuel
+   :carrier-upkeep-credits   const/carrier-upkeep-credits
+   :carrier-upkeep-food      const/carrier-upkeep-food
+   :carrier-upkeep-fuel      const/carrier-upkeep-fuel
+   :cmd-ship-upkeep-credits  const/cmd-ship-upkeep-credits
+   :cmd-ship-upkeep-food     const/cmd-ship-upkeep-food
+   :cmd-ship-upkeep-fuel     const/cmd-ship-upkeep-fuel
+   :agent-upkeep-credits     const/agent-upkeep-credits
+   :agent-upkeep-food        const/agent-upkeep-food
+   :agent-upkeep-fuel        const/agent-upkeep-fuel
 
    ;; Population upkeep (per population unit, where 1 unit = 1M people)
    :population-upkeep-food const/population-upkeep-food
@@ -96,22 +117,42 @@
          food-in (* erg-planets (:erg-planet-food c))
          fuel-in (* erg-planets (:erg-planet-fuel c))
 
-         ;; Expenses — credits (transports, generals, carriers, admirals, cmd-ships are free)
+         ;; Expenses — credits (every unit type draws some)
          credits-out (+ (* total-planets (:planet-upkeep-credits c))
-                        (* soldiers  (:soldier-upkeep-credits c))
-                        (* fighters  (:fighter-upkeep-credits c))
-                        (* stations  (:station-upkeep-credits c)))
+                        (* soldiers   (:soldier-upkeep-credits c))
+                        (* fighters   (:fighter-upkeep-credits c))
+                        (* stations   (:station-upkeep-credits c))
+                        (* generals   (:general-upkeep-credits c))
+                        (* admirals   (:admiral-upkeep-credits c))
+                        (* transports (:transport-upkeep-credits c))
+                        (* carriers   (:carrier-upkeep-credits c))
+                        (* cmd-ships  (:cmd-ship-upkeep-credits c))
+                        (* agents     (:agent-upkeep-credits c)))
 
-         ;; Expenses — food
+         ;; Expenses — food (organic units: soldiers, agents; generals/admirals are free)
          food-out (+ (* total-planets (:planet-upkeep-food c))
                      (* soldiers   (:soldier-upkeep-food c))
                      (* agents     (:agent-upkeep-food c))
+                     (* generals   (:general-upkeep-food c))
+                     (* admirals   (:admiral-upkeep-food c))
+                     (* fighters   (:fighter-upkeep-food c))
+                     (* stations   (:station-upkeep-food c))
+                     (* transports (:transport-upkeep-food c))
+                     (* carriers   (:carrier-upkeep-food c))
+                     (* cmd-ships  (:cmd-ship-upkeep-food c))
                      (* population (:population-upkeep-food c)))
 
-         ;; Expenses — fuel (transports, carriers, cmd-ships are free)
-         fuel-out (+ (* fighters  (:fighter-upkeep-fuel c))
-                     (* stations  (:station-upkeep-fuel c))
-                     (* agents    (:agent-upkeep-fuel c))
+         ;; Expenses — fuel (mechanical units: fighters, stations, transports, carriers,
+         ;; cmd-ships; generals/admirals are free)
+         fuel-out (+ (* soldiers   (:soldier-upkeep-fuel c))
+                     (* agents     (:agent-upkeep-fuel c))
+                     (* generals   (:general-upkeep-fuel c))
+                     (* admirals   (:admiral-upkeep-fuel c))
+                     (* fighters   (:fighter-upkeep-fuel c))
+                     (* stations   (:station-upkeep-fuel c))
+                     (* transports (:transport-upkeep-fuel c))
+                     (* carriers   (:carrier-upkeep-fuel c))
+                     (* cmd-ships  (:cmd-ship-upkeep-fuel c))
                      (* population (:population-upkeep-fuel c)))
 
          net-credits (- credits-in credits-out)

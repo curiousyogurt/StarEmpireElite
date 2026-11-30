@@ -51,6 +51,18 @@
   [x]
   (format "%.1f%%" (* 100.0 x)))
 
+(defn- rate-cell
+  "Render one upkeep-table cell: an em dash when the game's rate is 0, otherwise the
+  highlighted value. Every unit type now carries a food and fuel upkeep constant even when
+  its default is 0 (see constants.clj's Upkeep / Expenses section), so this reads the live
+  game value via g rather than hard-coding which units pay what — if an admin tunes a
+  normally-zero rate, the guide reflects it instead of showing a stale dash.
+
+  [game game-map, k keyword, fallback int] -> hiccup or str"
+  [game k fallback]
+  (let [rate (g game k fallback)]
+    (if (pos? rate) (v (ui/format-number rate)) "—")))
+
 (defn- guide-table
   "Render a compact data table styled to match the terminal aesthetic.
   headers is a seq of column-header strings; rows is a seq of seqs of hiccup or strings.
@@ -244,14 +256,44 @@
       "Paying less than full upkeep costs " (v (g game :game/expense-stability-penalty const/expense-stability-penalty))
       " stability per underpaid fraction; so skipping upkeep is dangerous (see Stability).")
     (guide-table
-     ["Unit / Asset"  "Credits / turn"  "Food / turn"  "Fuel / turn"]
-     [["Each planet"    (v (ui/format-number (g game :game/planet-upkeep-credits const/planet-upkeep-credits)))   (v (ui/format-number (g game :game/planet-upkeep-food const/planet-upkeep-food)))   "—"]
-      ["Each soldier"   (v (ui/format-number (g game :game/soldier-upkeep-credits const/soldier-upkeep-credits)))  (v (ui/format-number (g game :game/soldier-upkeep-food const/soldier-upkeep-food)))   "—"]
-      ["Each fighter"   (v (ui/format-number (g game :game/fighter-upkeep-credits const/fighter-upkeep-credits)))  "—"   (v (ui/format-number (g game :game/fighter-upkeep-fuel const/fighter-upkeep-fuel)))]
-      ["Each station"   (v (ui/format-number (g game :game/station-upkeep-credits const/station-upkeep-credits)))  "—"   (v (ui/format-number (g game :game/station-upkeep-fuel const/station-upkeep-fuel)))]
-      ["Each agent"     "—"   (v (g game :game/agent-upkeep-food const/agent-upkeep-food))   (v (g game :game/agent-upkeep-fuel const/agent-upkeep-fuel))]
-      ["Per million pop." "—" (v (ui/format-number (g game :game/population-upkeep-food const/population-upkeep-food))) (v (ui/format-number (g game :game/population-upkeep-fuel const/population-upkeep-fuel)))]])
-    (prose "Transports, carriers, generals, admirals, and command ships have no recurring upkeep cost.")
+     ["Unit / Asset"      "Credits / turn" "Food / turn" "Fuel / turn"]
+     [["Each planet"       (rate-cell game :game/planet-upkeep-credits   const/planet-upkeep-credits)
+                            (rate-cell game :game/planet-upkeep-food     const/planet-upkeep-food)
+                            "—"]
+      ["Each soldier"      (rate-cell game :game/soldier-upkeep-credits  const/soldier-upkeep-credits)
+                            (rate-cell game :game/soldier-upkeep-food    const/soldier-upkeep-food)
+                            (rate-cell game :game/soldier-upkeep-fuel    const/soldier-upkeep-fuel)]
+      ["Each general"      (rate-cell game :game/general-upkeep-credits  const/general-upkeep-credits)
+                            (rate-cell game :game/general-upkeep-food    const/general-upkeep-food)
+                            (rate-cell game :game/general-upkeep-fuel    const/general-upkeep-fuel)]
+      ["Each admiral"      (rate-cell game :game/admiral-upkeep-credits  const/admiral-upkeep-credits)
+                            (rate-cell game :game/admiral-upkeep-food    const/admiral-upkeep-food)
+                            (rate-cell game :game/admiral-upkeep-fuel    const/admiral-upkeep-fuel)]
+      ["Each fighter"      (rate-cell game :game/fighter-upkeep-credits  const/fighter-upkeep-credits)
+                            (rate-cell game :game/fighter-upkeep-food    const/fighter-upkeep-food)
+                            (rate-cell game :game/fighter-upkeep-fuel    const/fighter-upkeep-fuel)]
+      ["Each station"      (rate-cell game :game/station-upkeep-credits  const/station-upkeep-credits)
+                            (rate-cell game :game/station-upkeep-food    const/station-upkeep-food)
+                            (rate-cell game :game/station-upkeep-fuel    const/station-upkeep-fuel)]
+      ["Each transport"    (rate-cell game :game/transport-upkeep-credits const/transport-upkeep-credits)
+                            (rate-cell game :game/transport-upkeep-food   const/transport-upkeep-food)
+                            (rate-cell game :game/transport-upkeep-fuel   const/transport-upkeep-fuel)]
+      ["Each carrier"      (rate-cell game :game/carrier-upkeep-credits   const/carrier-upkeep-credits)
+                            (rate-cell game :game/carrier-upkeep-food     const/carrier-upkeep-food)
+                            (rate-cell game :game/carrier-upkeep-fuel     const/carrier-upkeep-fuel)]
+      ["Each command ship" (rate-cell game :game/cmd-ship-upkeep-credits  const/cmd-ship-upkeep-credits)
+                            (rate-cell game :game/cmd-ship-upkeep-food    const/cmd-ship-upkeep-food)
+                            (rate-cell game :game/cmd-ship-upkeep-fuel    const/cmd-ship-upkeep-fuel)]
+      ["Each agent"        (rate-cell game :game/agent-upkeep-credits     const/agent-upkeep-credits)
+                            (rate-cell game :game/agent-upkeep-food       const/agent-upkeep-food)
+                            (rate-cell game :game/agent-upkeep-fuel       const/agent-upkeep-fuel)]
+      ["Per million pop."  "—"
+                            (rate-cell game :game/population-upkeep-food const/population-upkeep-food)
+                            (rate-cell game :game/population-upkeep-fuel const/population-upkeep-fuel)]])
+    (prose
+      "Every unit type has its own food and fuel upkeep rate — organic units (soldiers, agents) "
+      "draw on food, mechanical units (fighters, stations, transports, carriers, command ships) "
+      "draw on fuel, and population draws on both. Every unit type also draws credits upkeep.")
     (prose
       "Population food/fuel upkeep stops scaling 1:1 once your population passes "
       (v (ui/format-population (g game :game/population-upkeep-saturation const/population-upkeep-saturation)))

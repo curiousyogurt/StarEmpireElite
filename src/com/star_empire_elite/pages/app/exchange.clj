@@ -222,6 +222,17 @@
    :invalid-food-purchase?      (and (> (:food-bought quantities) 0) (< (:credits resources-after) 0))
    :invalid-fuel-purchase?      (and (> (:fuel-bought quantities) 0) (< (:credits resources-after) 0))})
 
+(defn- sold-counts
+  "Reshape exchange quantities (keyed :soldiers-sold, :fighters-sold, etc.) into a map keyed
+  by the :player/... keys expenses/unit-upkeep-rates expects, via sell-asset-rows' existing
+  :qty-key -> :player-key mapping. Lets calculate-expense-reduction below reuse
+  expenses/unit-upkeep instead of re-deriving which units pay what.
+
+  [quantities exchange-quantities] -> {:player/soldiers int, ...}"
+  [quantities]
+  (into {} (for [row sell-asset-rows]
+             [(:player-key row) (get quantities (:qty-key row) 0)])))
+
 (defn calculate-expense-reduction
   "Calculate how much each required-expense total decreases when the player sells units or planets.
   Selling units/planets reduces their upkeep, so the Required rows in the expense-coverage pills
@@ -233,17 +244,21 @@
   [quantities game]
   (let [planets-sold (+ (:mil-planets-sold quantities)
                         (:erg-planets-sold quantities)
-                        (:ore-planets-sold quantities))]
-    {:credits (+ (* (:soldiers-sold  quantities) (:game/soldier-upkeep-credits  game))
-                 (* (:fighters-sold  quantities) (:game/fighter-upkeep-credits  game))
-                 (* (:stations-sold  quantities) (:game/station-upkeep-credits  game))
-                 (* planets-sold                 (:game/planet-upkeep-credits   game)))
-     :food    (+ (* (:soldiers-sold  quantities) (:game/soldier-upkeep-food     game))
-                 (* (:agents-sold    quantities) (:game/agent-upkeep-food       game))
-                 (* planets-sold                 (:game/planet-upkeep-food      game)))
-     :fuel    (+ (* (:fighters-sold  quantities) (:game/fighter-upkeep-fuel     game))
-                 (* (:stations-sold  quantities) (:game/station-upkeep-fuel     game))
-                 (* (:agents-sold    quantities) (:game/agent-upkeep-fuel       game)))}))
+                        (:ore-planets-sold quantities))
+        sold         (sold-counts quantities)]
+    {:credits (+ (* (:soldiers-sold    quantities) (:game/soldier-upkeep-credits   game))
+                 (* (:fighters-sold    quantities) (:game/fighter-upkeep-credits   game))
+                 (* (:stations-sold    quantities) (:game/station-upkeep-credits   game))
+                 (* (:generals-sold    quantities) (:game/general-upkeep-credits   game))
+                 (* (:admirals-sold    quantities) (:game/admiral-upkeep-credits   game))
+                 (* (:transports-sold  quantities) (:game/transport-upkeep-credits game))
+                 (* (:carriers-sold    quantities) (:game/carrier-upkeep-credits   game))
+                 (* (:cmd-ships-sold   quantities) (:game/cmd-ship-upkeep-credits  game))
+                 (* (:agents-sold      quantities) (:game/agent-upkeep-credits     game))
+                 (* planets-sold                   (:game/planet-upkeep-credits    game)))
+     :food    (+ (expenses/unit-upkeep sold game :food-key)
+                 (* planets-sold (:game/planet-upkeep-food game)))
+     :fuel    (expenses/unit-upkeep sold game :fuel-key)}))
 
 
 ;;;;

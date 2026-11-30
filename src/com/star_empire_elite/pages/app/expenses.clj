@@ -68,15 +68,44 @@
     (* population rate)
     (long (Math/round (* rate saturation (+ 1.0 (Math/log (/ population saturation))))))))
 
+(def unit-upkeep-rates
+  "Single source of truth for which player unit counts owe food/fuel upkeep, and which game
+  constant sets each rate. calculate-expenses below, exchange's calculate-expense-reduction,
+  and building's projection grid all read this table instead of each hard-coding which units
+  pay what — adding a unit type, or changing which resource it pays, means editing one row
+  here rather than every call site.
+
+  [{:player-key keyword, :food-key keyword, :fuel-key keyword}, ...]"
+  [{:player-key :player/soldiers   :food-key :game/soldier-upkeep-food    :fuel-key :game/soldier-upkeep-fuel}
+   {:player-key :player/agents     :food-key :game/agent-upkeep-food     :fuel-key :game/agent-upkeep-fuel}
+   {:player-key :player/generals   :food-key :game/general-upkeep-food   :fuel-key :game/general-upkeep-fuel}
+   {:player-key :player/admirals   :food-key :game/admiral-upkeep-food   :fuel-key :game/admiral-upkeep-fuel}
+   {:player-key :player/fighters   :food-key :game/fighter-upkeep-food   :fuel-key :game/fighter-upkeep-fuel}
+   {:player-key :player/stations   :food-key :game/station-upkeep-food   :fuel-key :game/station-upkeep-fuel}
+   {:player-key :player/transports :food-key :game/transport-upkeep-food :fuel-key :game/transport-upkeep-fuel}
+   {:player-key :player/carriers   :food-key :game/carrier-upkeep-food   :fuel-key :game/carrier-upkeep-fuel}
+   {:player-key :player/cmd-ships  :food-key :game/cmd-ship-upkeep-food  :fuel-key :game/cmd-ship-upkeep-fuel}])
+
+(defn unit-upkeep
+  "Total food or fuel upkeep owed across every unit type in unit-upkeep-rates.
+
+  [player player-map, game game-map, resource (:food-key or :fuel-key)] -> int"
+  [player game resource]
+  (reduce + (for [{:keys [player-key] :as row} unit-upkeep-rates
+                  :let [rate-key (resource row)]]
+              (* (get player player-key 0) (get game rate-key)))))
+
 (defn calculate-expenses
   "Calculate required upkeep costs for all empire assets using game constants.
 
-  [player player-map, game game-map] -> {:planets-credits int,  :planets-food int,
-                                         :soldiers-credits int, :soldiers-food int,
-                                         :fighters-credits int, :fighters-fuel int,
-                                         :stations-credits int, :stations-fuel int,
-                                         :agents-food int,      :agents-fuel int,
-                                         :population-food int,  :population-fuel int}"
+  [player player-map, game game-map] -> {:planets-credits int,   :planets-food int,
+                                         :soldiers-credits int,  :fighters-credits int,
+                                         :stations-credits int,  :generals-credits int,
+                                         :admirals-credits int,  :transports-credits int,
+                                         :carriers-credits int,  :cmd-ships-credits int,
+                                         :agents-credits int,
+                                         :military-food int,     :military-fuel int,
+                                         :population-food int,   :population-fuel int}"
   [player game]
   (let [planet-count (+ (:player/mil-planets player)
                         (:player/erg-planets player)
@@ -85,16 +114,21 @@
         saturation   (get game :game/population-upkeep-saturation const/population-upkeep-saturation)]
     ;; Keys such as :player/soldiers are fully qualified keys in the player map.
     ;;                    asset-count-for-player       upkeep-cost-per-asset-in-game)
-    {:planets-credits  (* planet-count                (:game/planet-upkeep-credits  game))
-     :planets-food     (* planet-count                (:game/planet-upkeep-food     game))
-     :soldiers-credits (* (:player/soldiers   player) (:game/soldier-upkeep-credits game))
-     :soldiers-food    (* (:player/soldiers   player) (:game/soldier-upkeep-food    game))
-     :fighters-credits (* (:player/fighters   player) (:game/fighter-upkeep-credits game))
-     :fighters-fuel    (* (:player/fighters   player) (:game/fighter-upkeep-fuel    game))
-     :stations-credits (* (:player/stations   player) (:game/station-upkeep-credits game))
-     :stations-fuel    (* (:player/stations   player) (:game/station-upkeep-fuel    game))
-     :agents-food      (* (:player/agents     player) (:game/agent-upkeep-food      game))
-     :agents-fuel      (* (:player/agents     player) (:game/agent-upkeep-fuel      game))
+    {:planets-credits   (* planet-count                (:game/planet-upkeep-credits    game))
+     :planets-food      (* planet-count                (:game/planet-upkeep-food       game))
+     :soldiers-credits  (* (:player/soldiers   player) (:game/soldier-upkeep-credits   game))
+     :fighters-credits  (* (:player/fighters   player) (:game/fighter-upkeep-credits   game))
+     :stations-credits  (* (:player/stations   player) (:game/station-upkeep-credits   game))
+     :generals-credits  (* (:player/generals   player) (:game/general-upkeep-credits   game))
+     :admirals-credits  (* (:player/admirals   player) (:game/admiral-upkeep-credits   game))
+     :transports-credits (* (:player/transports player) (:game/transport-upkeep-credits game))
+     :carriers-credits   (* (:player/carriers   player) (:game/carrier-upkeep-credits   game))
+     :cmd-ships-credits  (* (:player/cmd-ships  player) (:game/cmd-ship-upkeep-credits  game))
+     :agents-credits     (* (:player/agents     player) (:game/agent-upkeep-credits     game))
+     ;; Every unit's food/fuel upkeep is summed via unit-upkeep-rates (above) rather than
+     ;; listed per unit type here — a 4th consumer of either resource is one new row there.
+     :military-food    (unit-upkeep player game :food-key)
+     :military-fuel    (unit-upkeep player game :fuel-key)
      :population-food  (population-upkeep pop (:game/population-upkeep-food game) saturation)
      :population-fuel  (population-upkeep pop (:game/population-upkeep-fuel game) saturation)}))
 
@@ -104,12 +138,14 @@
 
   [required expenses-map] -> {:credits int, :food int, :fuel int}"
   [required]
-  {:credits (+ (:planets-credits  required) (:soldiers-credits required)
-               (:fighters-credits required) (:stations-credits required))
-   :food    (+ (:planets-food     required) (:soldiers-food    required)
-               (:agents-food      required) (:population-food  required))
-   :fuel    (+ (:fighters-fuel    required) (:stations-fuel    required)
-               (:agents-fuel      required) (:population-fuel  required))})
+  {:credits (+ (:planets-credits    required) (:soldiers-credits   required)
+               (:fighters-credits   required) (:stations-credits   required)
+               (:generals-credits   required) (:admirals-credits   required)
+               (:transports-credits required) (:carriers-credits   required)
+               (:cmd-ships-credits  required) (:agents-credits     required))
+   :food    (+ (:planets-food     required) (:military-food    required)
+               (:population-food  required))
+   :fuel    (+ (:military-fuel    required) (:population-fuel  required))})
 
 (defn clamp-payments-to-required
   "Cap each payment to the required total for that resource. Overpaying is silently
@@ -228,18 +264,21 @@
   [:div {:class "grid grid-cols-3 gap-2"}
    (expense-card "Credits" (:credits required-totals)
      {:planets  (:planets-credits required)
-      :military (+ (:soldiers-credits required)
-                   (:fighters-credits required)
-                   (:stations-credits required))})
+      :military (+ (:soldiers-credits   required)
+                   (:fighters-credits   required)
+                   (:stations-credits   required)
+                   (:generals-credits   required)
+                   (:admirals-credits   required)
+                   (:transports-credits required)
+                   (:carriers-credits   required)
+                   (:cmd-ships-credits  required)
+                   (:agents-credits     required))})
    (expense-card "Food" (:food required-totals)
      {:planets    (:planets-food required)
-      :military   (+ (:soldiers-food required)
-                     (:agents-food required))
+      :military   (:military-food required)
       :population (:population-food required)})
    (expense-card "Fuel" (:fuel required-totals)
-     {:military   (+ (:fighters-fuel required)
-                     (:stations-fuel required)
-                     (:agents-fuel required))
+     {:military   (:military-fuel required)
       :population (:population-fuel required)})])
 
 ;;;

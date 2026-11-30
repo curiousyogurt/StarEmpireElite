@@ -38,15 +38,36 @@
    :game/mil-planet-fighters     0
    :game/mil-planet-stations     0
    :game/population-tax-credits  0
-   ;; Upkeep constants needed by projections-section
+   ;; Upkeep constants needed by projections-section. Every unit type's food/fuel rate is
+   ;; zeroed here (not just the pre-split subset), so projection math stays isolated from
+   ;; constants.clj's real defaults (e.g. transport/carrier/cmd-ship fuel).
    :game/planet-upkeep-credits  0
    :game/planet-upkeep-food     0
    :game/soldier-upkeep-credits 0
    :game/soldier-upkeep-food    0
+   :game/soldier-upkeep-fuel    0
+   :game/general-upkeep-credits 0
+   :game/general-upkeep-food    0
+   :game/general-upkeep-fuel    0
+   :game/admiral-upkeep-credits 0
+   :game/admiral-upkeep-food    0
+   :game/admiral-upkeep-fuel    0
    :game/fighter-upkeep-credits 0
+   :game/fighter-upkeep-food    0
    :game/fighter-upkeep-fuel    0
    :game/station-upkeep-credits 0
+   :game/station-upkeep-food    0
    :game/station-upkeep-fuel    0
+   :game/transport-upkeep-credits 0
+   :game/transport-upkeep-food  0
+   :game/transport-upkeep-fuel  0
+   :game/carrier-upkeep-credits 0
+   :game/carrier-upkeep-food    0
+   :game/carrier-upkeep-fuel    0
+   :game/cmd-ship-upkeep-credits 0
+   :game/cmd-ship-upkeep-food   0
+   :game/cmd-ship-upkeep-fuel   0
+   :game/agent-upkeep-credits   0
    :game/agent-upkeep-food      0
    :game/agent-upkeep-fuel      0
    :game/population-upkeep-food 0

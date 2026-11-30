@@ -41,15 +41,36 @@
    :game/mil-planet-fighters    0
    :game/mil-planet-stations    0
    :game/population-tax-credits 0
-   ;; Upkeep constants needed by projections-section
+   ;; Upkeep constants needed by projections-section. Every unit type's food/fuel rate is
+   ;; zeroed here (not just the pre-split subset), so calculate-expense-reduction tests below
+   ;; stay isolated from constants.clj's real defaults (e.g. transport/carrier/cmd-ship fuel).
    :game/planet-upkeep-credits  0
    :game/planet-upkeep-food     0
    :game/soldier-upkeep-credits 0
    :game/soldier-upkeep-food    0
+   :game/soldier-upkeep-fuel    0
+   :game/general-upkeep-credits 0
+   :game/general-upkeep-food    0
+   :game/general-upkeep-fuel    0
+   :game/admiral-upkeep-credits 0
+   :game/admiral-upkeep-food    0
+   :game/admiral-upkeep-fuel    0
    :game/fighter-upkeep-credits 0
+   :game/fighter-upkeep-food    0
    :game/fighter-upkeep-fuel    0
    :game/station-upkeep-credits 0
+   :game/station-upkeep-food    0
    :game/station-upkeep-fuel    0
+   :game/transport-upkeep-credits 0
+   :game/transport-upkeep-food  0
+   :game/transport-upkeep-fuel  0
+   :game/carrier-upkeep-credits 0
+   :game/carrier-upkeep-food    0
+   :game/carrier-upkeep-fuel    0
+   :game/cmd-ship-upkeep-credits 0
+   :game/cmd-ship-upkeep-food   0
+   :game/cmd-ship-upkeep-fuel   0
+   :game/agent-upkeep-credits   0
    :game/agent-upkeep-food      0
    :game/agent-upkeep-fuel      0
    :game/population-upkeep-food 0
@@ -333,7 +354,18 @@
           :game/agent-upkeep-food      10
           :game/agent-upkeep-fuel      10
           :game/planet-upkeep-credits  2500
-          :game/planet-upkeep-food     100}))
+          :game/planet-upkeep-food     100
+          ;; Every unit type draws credits upkeep now (see constants.clj); mechanical units
+          ;; beyond fighters/stations also draw fuel.
+          :game/general-upkeep-credits   400
+          :game/admiral-upkeep-credits   600
+          :game/transport-upkeep-credits 15
+          :game/transport-upkeep-fuel    20
+          :game/carrier-upkeep-credits   25
+          :game/carrier-upkeep-fuel      30
+          :game/cmd-ship-upkeep-credits  300
+          :game/cmd-ship-upkeep-fuel     200
+          :game/agent-upkeep-credits     5}))
 
 (deftest test-calculate-expense-reduction-soldiers
   (testing "Selling soldiers reduces credits and food requirements"
@@ -360,10 +392,10 @@
       (is (= (* 3 10)  (:fuel r))))))   ; 30 fuel
 
 (deftest test-calculate-expense-reduction-agents
-  (testing "Selling agents reduces food and fuel requirements (no credits)"
+  (testing "Selling agents reduces credits, food, and fuel requirements"
     (let [q (merge zero-quantities {:agents-sold 4})
           r (exchange/calculate-expense-reduction q upkeep-game)]
-      (is (= 0         (:credits r)))
+      (is (= (* 4 5)   (:credits r)))   ; 20 credits
       (is (= (* 4 10)  (:food r)))      ; 40 food
       (is (= (* 4 10)  (:fuel r))))))   ; 40 fuel
 
@@ -387,22 +419,28 @@
                                     :agents-sold 4
                                     :mil-planets-sold 1 :erg-planets-sold 1 :ore-planets-sold 1})
           r (exchange/calculate-expense-reduction q upkeep-game)
-          expected-credits (+ (* 10 25) (* 5 100) (* 3 100) (* 3 2500))
+          expected-credits (+ (* 10 25) (* 5 100) (* 3 100) (* 4 5) (* 3 2500))
           expected-food    (+ (* 10 10) (* 4 10)  (* 3 100))
           expected-fuel    (+ (* 5 10)  (* 3 10)  (* 4 10))]
       (is (= expected-credits (:credits r)))
       (is (= expected-food    (:food    r)))
       (is (= expected-fuel    (:fuel    r))))))
 
-(deftest test-calculate-expense-reduction-no-upkeep-units
-  (testing "Transports, generals, carriers, admirals, and cmd-ships produce zero reduction"
-    (let [q (merge zero-quantities {:transports-sold 5 :generals-sold 2
-                                    :carriers-sold 1   :admirals-sold 1
-                                    :cmd-ships-sold 1})
+(deftest test-calculate-expense-reduction-generals-admirals
+  (testing "Selling generals and admirals reduces credits (no food or fuel)"
+    (let [q (merge zero-quantities {:generals-sold 2 :admirals-sold 1})
           r (exchange/calculate-expense-reduction q upkeep-game)]
-      (is (= 0 (:credits r)))
-      (is (= 0 (:food    r)))
-      (is (= 0 (:fuel    r))))))
+      (is (= (+ (* 2 400) (* 1 600)) (:credits r)))
+      (is (= 0 (:food r)))
+      (is (= 0 (:fuel r))))))
+
+(deftest test-calculate-expense-reduction-mechanical-units
+  (testing "Selling transports, carriers, and cmd-ships reduces credits and fuel (no food)"
+    (let [q (merge zero-quantities {:transports-sold 5 :carriers-sold 1 :cmd-ships-sold 1})
+          r (exchange/calculate-expense-reduction q upkeep-game)]
+      (is (= (+ (* 5 15) (* 1 25) (* 1 300)) (:credits r)))
+      (is (= 0 (:food r)))
+      (is (= (+ (* 5 20) (* 1 30) (* 1 200)) (:fuel r))))))
 
 (deftest test-calculate-expense-reduction-zero-quantities
   (testing "All-zero quantities produce zero reduction in all resources"
